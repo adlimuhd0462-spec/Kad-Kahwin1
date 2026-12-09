@@ -99,27 +99,42 @@ export async function fetchInvitationBySlug(slug: string): Promise<{
   const cleanSlug = normalizeSlug(slug);
   if (!cleanSlug) return { data: null, error: null };
 
-  const { data, error } = await supabase
-    .from('invitations')
-    .select('slug, config')
-    .eq('slug', cleanSlug)
-    .maybeSingle();
+  try {
+    const { data, error } = await supabase
+      .from('invitations')
+      .select('config')
+      .eq('slug', cleanSlug)
+      .single();
 
-  if (error) {
-    return { data: null, error: error.message };
+    if (error) {
+      return { data: null, error: error.message };
+    }
+
+    if (!data || !data.config) {
+      return { data: null, error: null };
+    }
+
+    const parsedConfig =
+      typeof data.config === 'string'
+        ? (JSON.parse(data.config) as Partial<WeddingData>)
+        : (data.config as Partial<WeddingData>);
+
+    return {
+      data: {
+        ...DEFAULT_WEDDING_DATA,
+        ...parsedConfig,
+        schedule: Array.isArray(parsedConfig.schedule)
+          ? parsedConfig.schedule
+          : DEFAULT_WEDDING_DATA.schedule,
+      },
+      error: null,
+    };
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err.message : 'Failed to load invitation',
+    };
   }
-
-  if (!data || !data.config) {
-    return { data: null, error: null };
-  }
-
-  return {
-    data: {
-      ...DEFAULT_WEDDING_DATA,
-      ...(data.config as Partial<WeddingData>),
-    },
-    error: null,
-  };
 }
 
 export async function upsertInvitation(
@@ -166,7 +181,6 @@ export async function fetchApprovedWishes(slug: string): Promise<{
     .from('rsvps')
     .select('*')
     .eq('invitation_slug', cleanSlug)
-    .eq('approved', true)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -174,7 +188,9 @@ export async function fetchApprovedWishes(slug: string): Promise<{
   }
 
   return {
-    wishes: ((data as SupabaseRsvpRow[]) || []).map(mapRsvpRowToWish),
+    wishes: ((data as SupabaseRsvpRow[]) || [])
+      .filter((row) => row.approved !== false)
+      .map(mapRsvpRowToWish),
     error: null,
   };
 }
@@ -222,18 +238,29 @@ export async function submitRsvpToSupabase(
   const attending = input.status === 'attending';
   const count = attending ? Math.min(10, Math.max(1, Math.round(input.guestCount))) : 0;
 
-  const { data, error } = await supabase
+  const basePayload = {
+    invitation_slug: cleanSlug,
+    guest_name: input.guestName.trim().slice(0, 120),
+    attending,
+    guest_count: count,
+    message: input.message.trim().slice(0, 800),
+  };
+
+  let { data, error } = await supabase
     .from('rsvps')
-    .insert({
-      invitation_slug: cleanSlug,
-      guest_name: input.guestName.trim().slice(0, 120),
-      attending,
-      guest_count: count,
-      message: input.message.trim().slice(0, 800),
-      approved: true,
-    })
+    .insert({ ...basePayload, approved: true })
     .select('*')
     .single();
+
+  if (error && error.message.toLowerCase().includes('approved')) {
+    const retry = await supabase
+      .from('rsvps')
+      .insert(basePayload)
+      .select('*')
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     return { wish: null, error: error.message };

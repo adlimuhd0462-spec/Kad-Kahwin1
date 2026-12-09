@@ -29,6 +29,7 @@ import {
   WeddingData,
 } from '../types/wedding';
 import {
+  buildCoupleRsvpDashboardUrl,
   buildShortGuestUrl,
   normalizeSlug,
   SUPABASE_SETUP_SQL,
@@ -183,6 +184,7 @@ export function AdminEditorDrawer({
   const [activeTab, setActiveTab] = useState<EditorTab>('cover');
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [rsvpCopied, setRsvpCopied] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isPermissionError, setIsPermissionError] = useState(false);
   const [sqlCopied, setSqlCopied] = useState(false);
@@ -284,6 +286,20 @@ export function AdminEditorDrawer({
       window.setTimeout(() => setCopied(false), 3000);
     } catch {
       setCopied(false);
+    }
+  };
+
+  const handleCopyRsvpLink = async () => {
+    const targetSlug = cleanSlug || autoSuggestedSlug;
+    onSlugChange(targetSlug);
+    const rsvpUrl = buildCoupleRsvpDashboardUrl(targetSlug);
+    setShareUrlPreview(rsvpUrl);
+    try {
+      await navigator.clipboard.writeText(rsvpUrl);
+      setRsvpCopied(true);
+      window.setTimeout(() => setRsvpCopied(false), 3000);
+    } catch {
+      setRsvpCopied(false);
     }
   };
 
@@ -1024,6 +1040,24 @@ export function AdminEditorDrawer({
             <>
               <Copy className="h-4 w-4 shrink-0" />
               <span>Save &amp; Copy Guest Link</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleCopyRsvpLink()}
+          className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-4 py-2 text-xs font-medium text-stone-800 transition-colors hover:bg-stone-100 active:scale-[0.98]"
+        >
+          {rsvpCopied ? (
+            <>
+              <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+              <span>Couple RSVP Link Copied</span>
+            </>
+          ) : (
+            <>
+              <ClipboardList className="h-3.5 w-3.5 shrink-0" />
+              <span>Copy Couple RSVP Link</span>
             </>
           )}
         </button>

@@ -71,13 +71,17 @@ function getInitialRouteState(): InitialRouteState {
 export default function App() {
   const initialRef = useRef(getInitialRouteState());
   const [coupleSlug, setCoupleSlug] = useState<string>(initialRef.current.coupleSlug);
-  const [weddingData, setWeddingData] = useState<WeddingData>(initialRef.current.fallbackData);
+  // Start as null when ?c=<slug> is present so default Amira & Hakim never flashes or sticks
+  const [weddingData, setWeddingData] = useState<WeddingData | null>(
+    initialRef.current.hasExplicitSlug ? null : initialRef.current.fallbackData,
+  );
   const [wishes, setWishes] = useState<RsvpWish[]>(
     initialRef.current.hasExplicitSlug ? [] : INITIAL_WISHES,
   );
   const [isLoadingInvite, setIsLoadingInvite] = useState<boolean>(
     initialRef.current.hasExplicitSlug,
   );
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isOpened, setIsOpened] = useState(false);
   const [musicPlaying, setMusicPlaying] = useState(false);
 
@@ -91,16 +95,41 @@ export default function App() {
   // Triple-tap tracking for secret footer trigger
   const tapTimestampsRef = useRef<number[]>([]);
 
-  const theme = THEME_PRESETS[weddingData.theme] ?? THEME_PRESETS.champagne;
+  const resolvedData = weddingData ?? DEFAULT_WEDDING_DATA;
+  const theme = THEME_PRESETS[resolvedData.theme] ?? THEME_PRESETS.champagne;
 
   useEffect(() => {
+    if (isLoadingInvite || !weddingData) {
+      document.title = 'Walimatulurus — Digital Wedding Invitation';
+      return;
+    }
     document.title = `${weddingData.brideNickname} & ${weddingData.groomNickname} — Digital Wedding Invitation`;
-  }, [weddingData.brideNickname, weddingData.groomNickname]);
+  }, [isLoadingInvite, weddingData]);
 
   useEffect(() => {
     return () => {
       ambientMusic.stop();
     };
+  }, []);
+
+  const loadInviteFromSupabase = useCallback(async (slugToFetch: string) => {
+    setIsLoadingInvite(true);
+    setLoadError(null);
+    try {
+      const res = await fetchInvitationBySlug(slugToFetch);
+      if (res.data) {
+        setWeddingData(res.data);
+      } else if (res.error && !res.error.toLowerCase().includes('0 rows')) {
+        // Real fetch error (network/permissions); allow retry or fallback
+        setLoadError(res.error);
+        setWeddingData(DEFAULT_WEDDING_DATA);
+      } else {
+        // Slug does not exist yet in Supabase — fall back to default template
+        setWeddingData(DEFAULT_WEDDING_DATA);
+      }
+    } finally {
+      setIsLoadingInvite(false);
+    }
   }, []);
 
   // Load invitation config from Supabase when ?c=<slug> is present
@@ -111,13 +140,26 @@ export default function App() {
     }
 
     let cancelled = false;
+    setIsLoadingInvite(true);
+    setLoadError(null);
+
     (async () => {
-      const res = await fetchInvitationBySlug(initialRef.current.coupleSlug);
-      if (cancelled) return;
-      if (res.data) {
-        setWeddingData(res.data);
+      try {
+        const res = await fetchInvitationBySlug(initialRef.current.coupleSlug);
+        if (cancelled) return;
+        if (res.data) {
+          setWeddingData(res.data);
+        } else {
+          if (res.error && !res.error.toLowerCase().includes('0 rows')) {
+            setLoadError(res.error);
+          }
+          setWeddingData(DEFAULT_WEDDING_DATA);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingInvite(false);
+        }
       }
-      setIsLoadingInvite(false);
     })();
 
     return () => {
@@ -227,12 +269,12 @@ export default function App() {
     }
   };
 
-  const ceremonyYear = weddingData.ceremonyDate?.slice(0, 4) || '2027';
+  const ceremonyYear = resolvedData.ceremonyDate?.slice(0, 4) || '2027';
 
   return (
     <div
       className="min-h-[100dvh] w-full transition-colors duration-300 lg:flex lg:justify-center"
-      style={{ backgroundColor: theme.outerBackdrop }}
+      style={{ backgroundColor: isLoadingInvite ? '#1F1B18' : theme.outerBackdrop }}
     >
       {/* Centered Mobile Frame (max-width 480px) */}
       <main
@@ -240,11 +282,24 @@ export default function App() {
           isEditorOpen && !showRsvpDashboard ? 'lg:mr-[420px] lg:ml-auto' : ''
         }`}
         style={{
-          backgroundColor: theme.canvasBg,
-          color: theme.inkPrimary,
+          backgroundColor: isLoadingInvite ? '#FAF7F2' : theme.canvasBg,
+          color: isLoadingInvite ? '#241F1C' : theme.inkPrimary,
         }}
       >
-        {showRsvpDashboard ? (
+        {isLoadingInvite || !weddingData ? (
+          <div
+            className="flex min-h-[100dvh] flex-col items-center justify-center gap-3.5 px-6 text-center"
+            style={{ backgroundColor: '#FAF7F2', color: '#695E56' }}
+          >
+            <div
+              className="h-7 w-7 animate-spin rounded-full border-2 border-t-transparent"
+              style={{ borderColor: '#B89450', borderTopColor: 'transparent' }}
+            />
+            <p className="font-serif-editorial text-xl italic" style={{ color: '#241F1C' }}>
+              Loading Invitation...
+            </p>
+          </div>
+        ) : showRsvpDashboard ? (
           <CoupleRsvpDashboard
             slug={activeSlug}
             data={weddingData}
@@ -252,104 +307,106 @@ export default function App() {
             theme={theme}
             onBackToInvitation={handleCloseRsvpReport}
           />
-        ) : isLoadingInvite ? (
-          <div
-            className="flex min-h-[100dvh] flex-col items-center justify-center gap-3 px-6 text-center"
-            style={{ backgroundColor: theme.canvasBg, color: theme.inkMuted }}
-          >
-            <div
-              className="h-7 w-7 animate-spin rounded-full border-2 border-t-transparent"
-              style={{ borderColor: theme.goldFoil, borderTopColor: 'transparent' }}
-            />
-            <p className="font-serif-editorial text-lg italic" style={{ color: theme.inkPrimary }}>
-              Preparing your invitation...
-            </p>
-          </div>
         ) : (
-          <AnimatePresence mode="wait">
-            {!isOpened ? (
-              <CoverReveal
-                key="cover"
-                data={weddingData}
-                theme={theme}
-                musicPlaying={musicPlaying}
-                onToggleMusic={handleToggleMusic}
-                onOpen={handleOpenInvitation}
-              />
-            ) : (
-              <motion.div
-                key="invitation-body"
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-                className="relative"
-              >
-                {/* Continuous Natural Botanical Borders along Left & Right Edges */}
-                <NaturalSideBorders theme={theme} />
-
-                {/* Invitation Sections */}
-                <div className="relative z-0">
-                  <CoupleAndParents data={weddingData} theme={theme} />
-                  <CeremonyCountdown data={weddingData} theme={theme} />
-                  <VenueLocation data={weddingData} theme={theme} />
-                  <RsvpAndWishes
-                    wishes={wishes}
-                    onAddWish={handleAddWish}
-                    theme={theme}
-                    coupleLabel={`${weddingData.brideNickname} & ${weddingData.groomNickname}`}
-                  />
-                </div>
-
-                {/* Quiet Editorial Footer with Secret Triple-Tap Trigger */}
-                <footer
-                  className="relative z-0 border-t px-9 py-8 text-center sm:px-10"
-                  style={{
-                    backgroundColor: theme.canvasBg,
-                    borderColor: theme.hairline,
-                  }}
+          <>
+            {loadError && isEditorOpen ? (
+              <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900">
+                <span>Could not load saved row for “{activeSlug}”: {loadError}. </span>
+                <button
+                  type="button"
+                  onClick={() => void loadInviteFromSupabase(activeSlug)}
+                  className="font-semibold underline"
                 >
-                  <p
-                    className="font-serif-editorial text-2xl italic"
-                    style={{ color: theme.inkPrimary }}
-                  >
-                    {weddingData.brideNickname} &amp; {weddingData.groomNickname}
-                  </p>
-                  <p
-                    onClick={handleFooterTap}
-                    className="mt-2 select-none text-[11px] tracking-wider"
-                    style={{ color: theme.inkMuted }}
-                  >
-                    &copy; {ceremonyYear} {weddingData.brideNickname} &amp;{' '}
-                    {weddingData.groomNickname} · All Rights Reserved
-                  </p>
-                </footer>
+                  Retry
+                </button>
+              </div>
+            ) : null}
 
-                {/* Discreet Floating Ambient Music Toggle (bottom-right, no top header) */}
-                <div className="pointer-events-none sticky bottom-4 z-30 -mt-14 flex justify-end px-4 pb-4">
-                  <button
-                    type="button"
-                    onClick={handleToggleMusic}
-                    aria-label={musicPlaying ? 'Pause ambient music' : 'Play ambient music'}
-                    aria-pressed={musicPlaying}
-                    className="pointer-events-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
+            <AnimatePresence mode="wait">
+              {!isOpened ? (
+                <CoverReveal
+                  key="cover"
+                  data={weddingData}
+                  theme={theme}
+                  musicPlaying={musicPlaying}
+                  onToggleMusic={handleToggleMusic}
+                  onOpen={handleOpenInvitation}
+                />
+              ) : (
+                <motion.div
+                  key="invitation-body"
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+                  className="relative"
+                >
+                  {/* Continuous Natural Botanical Borders along Left & Right Edges */}
+                  <NaturalSideBorders theme={theme} />
+
+                  {/* Invitation Sections */}
+                  <div className="relative z-0">
+                    <CoupleAndParents data={weddingData} theme={theme} />
+                    <CeremonyCountdown data={weddingData} theme={theme} />
+                    <VenueLocation data={weddingData} theme={theme} />
+                    <RsvpAndWishes
+                      wishes={wishes}
+                      onAddWish={handleAddWish}
+                      theme={theme}
+                      coupleLabel={`${weddingData.brideNickname} & ${weddingData.groomNickname}`}
+                    />
+                  </div>
+
+                  {/* Quiet Editorial Footer with Secret Triple-Tap Trigger */}
+                  <footer
+                    className="relative z-0 border-t px-9 py-8 text-center sm:px-10"
                     style={{
+                      backgroundColor: theme.canvasBg,
                       borderColor: theme.hairline,
-                      backgroundColor: 'rgba(255, 255, 255, 0.90)',
-                      color: musicPlaying ? theme.accent : theme.inkMuted,
-                      outlineColor: theme.accent,
                     }}
                   >
-                    {musicPlaying ? (
-                      <Volume2 className="h-4 w-4" />
-                    ) : (
-                      <VolumeX className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                    <p
+                      className="font-serif-editorial text-2xl italic"
+                      style={{ color: theme.inkPrimary }}
+                    >
+                      {weddingData.brideNickname} &amp; {weddingData.groomNickname}
+                    </p>
+                    <p
+                      onClick={handleFooterTap}
+                      className="mt-2 select-none text-[11px] tracking-wider"
+                      style={{ color: theme.inkMuted }}
+                    >
+                      &copy; {ceremonyYear} {weddingData.brideNickname} &amp;{' '}
+                      {weddingData.groomNickname} · All Rights Reserved
+                    </p>
+                  </footer>
+
+                  {/* Discreet Floating Ambient Music Toggle (bottom-right, no top header) */}
+                  <div className="pointer-events-none sticky bottom-4 z-30 -mt-14 flex justify-end px-4 pb-4">
+                    <button
+                      type="button"
+                      onClick={handleToggleMusic}
+                      aria-label={musicPlaying ? 'Pause ambient music' : 'Play ambient music'}
+                      aria-pressed={musicPlaying}
+                      className="pointer-events-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
+                      style={{
+                        borderColor: theme.hairline,
+                        backgroundColor: 'rgba(255, 255, 255, 0.90)',
+                        color: musicPlaying ? theme.accent : theme.inkMuted,
+                        outlineColor: theme.accent,
+                      }}
+                    >
+                      {musicPlaying ? (
+                        <Volume2 className="h-4 w-4" />
+                      ) : (
+                        <VolumeX className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </>
         )}
       </main>
 
@@ -369,7 +426,7 @@ export default function App() {
 
       {/* Hidden Admin Editor Panel (only mounted when unlocked via ?edit=true or PIN) */}
       <AnimatePresence>
-        {isEditorOpen && !showRsvpDashboard ? (
+        {isEditorOpen && !showRsvpDashboard && !isLoadingInvite && weddingData ? (
           <AdminEditorDrawer
             slug={coupleSlug}
             data={weddingData}
