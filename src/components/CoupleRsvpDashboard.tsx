@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Check, Copy, Download, RefreshCw, Search } from 'lucide-react';
-import { ThemePalette } from '../data/themes';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  Copy,
+  Download,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
+import { THEME_PRESETS, ThemePalette } from '../data/themes';
 import { RsvpWish, WeddingData } from '../types/wedding';
 import {
   fetchAllRsvpsForCouple,
@@ -11,9 +19,9 @@ import {
 
 interface CoupleRsvpDashboardProps {
   slug: string;
-  data: WeddingData;
-  fallbackWishes: RsvpWish[];
-  theme: ThemePalette;
+  data?: WeddingData | null;
+  fallbackWishes?: RsvpWish[] | null;
+  theme?: ThemePalette | null;
   onBackToInvitation: () => void;
 }
 
@@ -43,7 +51,10 @@ export function CoupleRsvpDashboard({
   onBackToInvitation,
 }: CoupleRsvpDashboardProps) {
   const cleanSlug = normalizeSlug(slug) || 'amira-hakim';
-  const [rows, setRows] = useState<RsvpWish[]>(fallbackWishes);
+  const safeTheme = theme ?? THEME_PRESETS.champagne;
+  const initialSafeWishes = Array.isArray(fallbackWishes) ? fallbackWishes : [];
+
+  const [rows, setRows] = useState<RsvpWish[]>(initialSafeWishes);
   const [loading, setLoading] = useState(true);
   const [dbError, setDbError] = useState<string | null>(null);
   const [isPermissionError, setIsPermissionError] = useState(false);
@@ -54,16 +65,22 @@ export function CoupleRsvpDashboard({
 
   const loadRsvps = useCallback(async () => {
     setLoading(true);
-    const res = await fetchAllRsvpsForCouple(cleanSlug);
-    if (res.error) {
-      setDbError(res.error);
-      setIsPermissionError(res.isPermissionError);
-    } else {
-      setDbError(null);
+    try {
+      const res = await fetchAllRsvpsForCouple(cleanSlug);
+      if (res.error) {
+        setDbError(res.error);
+        setIsPermissionError(res.isPermissionError);
+      } else {
+        setDbError(null);
+        setIsPermissionError(false);
+        setRows(Array.isArray(res.wishes) ? res.wishes : []);
+      }
+    } catch (err) {
+      setDbError(err instanceof Error ? err.message : 'Failed to load RSVP responses.');
       setIsPermissionError(false);
-      setRows(res.wishes);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, [cleanSlug]);
 
   useEffect(() => {
@@ -74,29 +91,34 @@ export function CoupleRsvpDashboard({
     return unsubscribe;
   }, [cleanSlug, loadRsvps]);
 
+  const safeRows = useMemo(() => (Array.isArray(rows) ? rows : []), [rows]);
+
   const stats = useMemo(() => {
-    const attendingRows = rows.filter((r) => r.status === 'attending');
-    const declinedRows = rows.filter((r) => r.status === 'declined');
-    const confirmedPax = attendingRows.reduce((sum, r) => sum + (r.guestCount || 1), 0);
+    const attendingRows = safeRows.filter((r) => r?.status === 'attending');
+    const declinedRows = safeRows.filter((r) => r?.status === 'declined');
+    const confirmedPax = attendingRows.reduce((sum, r) => {
+      const pax = Number(r?.guestCount ?? 1);
+      return sum + (Number.isFinite(pax) && pax > 0 ? pax : 1);
+    }, 0);
     return {
       confirmedPax,
       attendingParties: attendingRows.length,
       declinedCount: declinedRows.length,
-      totalResponses: rows.length,
+      totalResponses: safeRows.length,
     };
-  }, [rows]);
+  }, [safeRows]);
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return rows.filter((r) => {
+    return safeRows.filter((r) => {
+      if (!r) return false;
       if (filter !== 'all' && r.status !== filter) return false;
       if (!q) return true;
-      return (
-        r.guestName.toLowerCase().includes(q) ||
-        r.message.toLowerCase().includes(q)
-      );
+      const guestName = String(r.guestName ?? '').toLowerCase();
+      const message = String(r.message ?? '').toLowerCase();
+      return guestName.includes(q) || message.includes(q);
     });
-  }, [rows, filter, searchQuery]);
+  }, [safeRows, filter, searchQuery]);
 
   const handleExportCsv = () => {
     const headers = ['Guest Name', 'Status', 'Pax Count', 'Wish / Message', 'Submitted At'];
@@ -104,11 +126,11 @@ export function CoupleRsvpDashboard({
       headers.map(sanitizeCsvCell).join(','),
       ...filteredRows.map((row) =>
         [
-          row.guestName,
-          row.status === 'attending' ? 'Attending' : 'Declined',
-          row.status === 'attending' ? row.guestCount : 0,
-          row.message,
-          row.createdAt,
+          String(row?.guestName ?? 'Guest'),
+          row?.status === 'attending' ? 'Attending' : 'Declined',
+          row?.status === 'attending' ? Number(row?.guestCount ?? 1) || 1 : 0,
+          String(row?.message ?? ''),
+          String(row?.createdAt ?? ''),
         ]
           .map(sanitizeCsvCell)
           .join(','),
@@ -136,221 +158,239 @@ export function CoupleRsvpDashboard({
     }
   };
 
+  const brideLabel = data?.brideNickname?.trim();
+  const groomLabel = data?.groomNickname?.trim();
+  const coupleHeading =
+    brideLabel && groomLabel ? `${brideLabel} & ${groomLabel}` : cleanSlug;
+
   return (
-    <div
-      className="min-h-[100dvh] px-5 py-6"
-      style={{ backgroundColor: theme.canvasBg, color: theme.inkPrimary }}
-    >
-      {/* Top Bar */}
-      <div className="flex items-center justify-between gap-2 border-b pb-4" style={{ borderColor: theme.hairline }}>
-        <button
-          type="button"
-          onClick={onBackToInvitation}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors hover:bg-black/5"
-          style={{ color: theme.inkPrimary }}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Back to Invitation</span>
-        </button>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadRsvps()}
-            aria-label="Refresh RSVP list"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border transition-colors hover:bg-black/5"
-            style={{ borderColor: theme.hairline, backgroundColor: theme.elevatedBg, color: theme.inkMuted }}
+    <div className="min-h-screen w-full bg-[#FAF8F5] text-stone-800">
+      <div className="mx-auto w-full max-w-[540px] px-4 py-6 sm:px-6">
+        {/* Top Bar */}
+        <div className="flex items-center justify-between gap-2 border-b border-stone-200 pb-4">
+          <a
+            href={`/?c=${encodeURIComponent(cleanSlug)}`}
+            onClick={(e) => {
+              e.preventDefault();
+              onBackToInvitation();
+            }}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-stone-800 transition-colors hover:bg-stone-200/60"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span>Back to Invitation</span>
+          </a>
 
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={filteredRows.length === 0}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-transform active:scale-[0.98] disabled:opacity-45"
-            style={{ backgroundColor: theme.accent, color: theme.accentInk }}
-          >
-            <Download className="h-3.5 w-3.5 shrink-0" />
-            <span className="whitespace-nowrap">Export CSV</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Title */}
-      <div className="mt-6">
-        <p className="text-[11px] font-medium tracking-[0.18em] uppercase" style={{ color: theme.inkMuted }}>
-          Couple&apos;s Live RSVP Report
-        </p>
-        <h1 className="mt-1 font-serif-editorial text-3xl font-medium" style={{ color: theme.inkPrimary }}>
-          {data.brideNickname} &amp; {data.groomNickname}
-        </h1>
-        <p className="mt-1 text-xs" style={{ color: theme.inkMuted }}>
-          Invitation slug: <span className="font-medium">{cleanSlug}</span>
-        </p>
-      </div>
-
-      {/* Supabase Permission Warning (only if database setup/RLS is missing) */}
-      {dbError ? (
-        <div
-          className="mt-4 rounded-xl border p-3.5 text-xs"
-          style={{
-            borderColor: '#E8C5C5',
-            backgroundColor: '#FDF4F4',
-            color: '#7F2323',
-          }}
-        >
-          <p className="font-medium">
-            {isPermissionError
-              ? 'Supabase table permissions need to be enabled before live RSVPs can load.'
-              : `Could not sync live RSVPs: ${dbError}`}
-          </p>
-          {isPermissionError ? (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleCopySql}
-              className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 text-xs font-medium text-rose-800 hover:bg-rose-50"
+              onClick={() => void loadRsvps()}
+              aria-label="Refresh RSVP list"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 transition-colors hover:bg-stone-50"
             >
-              {sqlCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              <span>{sqlCopied ? 'Setup SQL Copied' : 'Copy Supabase Setup SQL'}</span>
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
-          ) : null}
-        </div>
-      ) : null}
 
-      {/* Summary Stats */}
-      <div
-        className="mt-6 grid grid-cols-3 divide-x rounded-xl border"
-        style={{ backgroundColor: theme.elevatedBg, borderColor: theme.hairline }}
-      >
-        <div className="px-3 py-4 text-center" style={{ borderColor: theme.hairline }}>
-          <p className="font-serif-editorial text-3xl font-semibold tabular-nums" style={{ color: theme.accent }}>
-            {stats.confirmedPax}
-          </p>
-          <p className="mt-1 text-[11px] font-medium" style={{ color: theme.inkPrimary }}>
-            Confirmed Pax
-          </p>
-          <p className="text-[10px] tabular-nums" style={{ color: theme.inkMuted }}>
-            {stats.attendingParties} {stats.attendingParties === 1 ? 'party' : 'parties'}
-          </p>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={filteredRows.length === 0}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-transform active:scale-[0.98] disabled:opacity-45"
+              style={{ backgroundColor: safeTheme.accent, color: safeTheme.accentInk }}
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              <span className="whitespace-nowrap">Export CSV</span>
+            </button>
+          </div>
         </div>
 
-        <div className="px-3 py-4 text-center" style={{ borderColor: theme.hairline }}>
-          <p className="font-serif-editorial text-3xl font-semibold tabular-nums" style={{ color: theme.inkPrimary }}>
-            {stats.declinedCount}
+        {/* Title */}
+        <div className="mt-6">
+          <p className="text-[11px] font-medium tracking-[0.18em] text-stone-500 uppercase">
+            Couple&apos;s Live RSVP Report
           </p>
-          <p className="mt-1 text-[11px] font-medium" style={{ color: theme.inkPrimary }}>
-            Declined
-          </p>
-          <p className="text-[10px]" style={{ color: theme.inkMuted }}>
-            Unable to attend
+          <h1 className="mt-1 font-serif-editorial text-3xl font-medium text-stone-900">
+            {coupleHeading}
+          </h1>
+          <p className="mt-1 text-xs text-stone-500">
+            Invitation slug: <span className="font-medium text-stone-700">{cleanSlug}</span>
           </p>
         </div>
 
-        <div className="px-3 py-4 text-center" style={{ borderColor: theme.hairline }}>
-          <p className="font-serif-editorial text-3xl font-semibold tabular-nums" style={{ color: theme.inkPrimary }}>
-            {stats.totalResponses}
-          </p>
-          <p className="mt-1 text-[11px] font-medium" style={{ color: theme.inkPrimary }}>
-            Total Replies
-          </p>
-          <p className="text-[10px]" style={{ color: theme.inkMuted }}>
-            Live count
-          </p>
-        </div>
-      </div>
-
-      {/* Search & Status Filter */}
-      <div className="mt-5 space-y-2.5">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
-            style={{ color: theme.inkMuted }}
-          />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search guest name or wish..."
-            aria-label="Search guest name or wish"
-            className="min-h-[44px] w-full rounded-lg border pr-3.5 pl-10 text-sm focus:outline-none focus-visible:outline-2"
-            style={{
-              borderColor: theme.hairline,
-              backgroundColor: theme.elevatedBg,
-              color: theme.inkPrimary,
-              outlineColor: theme.accent,
-            }}
-          />
-        </div>
-
-        <div
-          className="grid grid-cols-3 gap-1 rounded-lg p-1"
-          style={{ backgroundColor: theme.surfaceBg }}
-        >
-          {(['all', 'attending', 'declined'] as StatusFilter[]).map((tab) => {
-            const active = filter === tab;
-            const label =
-              tab === 'all' ? 'All' : tab === 'attending' ? 'Attending' : 'Declined';
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setFilter(tab)}
-                className="min-h-[38px] rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap"
-                style={{
-                  backgroundColor: active ? theme.elevatedBg : 'transparent',
-                  color: active ? theme.inkPrimary : theme.inkMuted,
-                  boxShadow: active ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Guest List */}
-      <div
-        className="mt-5 divide-y rounded-xl border"
-        style={{ backgroundColor: theme.elevatedBg, borderColor: theme.hairline }}
-      >
-        {loading && rows.length === 0 ? (
-          <p className="px-4 py-10 text-center text-xs" style={{ color: theme.inkMuted }}>
-            Loading guest responses...
-          </p>
-        ) : filteredRows.length === 0 ? (
-          <p className="px-4 py-10 text-center text-xs" style={{ color: theme.inkMuted }}>
-            No RSVP responses match your search yet.
-          </p>
-        ) : (
-          filteredRows.map((row) => (
-            <article key={row.id} className="px-4 py-4" style={{ borderColor: theme.hairline }}>
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 className="font-serif-editorial text-lg font-medium" style={{ color: theme.inkPrimary }}>
-                  {row.guestName}
-                </h2>
-                <span className="shrink-0 text-xs font-semibold tabular-nums" style={{ color: row.status === 'attending' ? theme.accent : theme.inkMuted }}>
-                  {row.status === 'attending' ? `${row.guestCount} pax` : '0 pax'}
-                </span>
-              </div>
-
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]" style={{ color: theme.inkMuted }}>
-                <span style={{ color: row.status === 'attending' ? theme.accent : theme.inkMuted }}>
-                  {row.status === 'attending' ? 'Attending' : 'Declined'}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{formatShortDate(row.createdAt)}</span>
-              </div>
-
-              {row.message ? (
-                <p className="mt-2 text-sm leading-relaxed" style={{ color: theme.inkPrimary }}>
-                  {row.message}
+        {/* Supabase Error Alert Box */}
+        {dbError ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-rose-950">
+                  Unable to load RSVPs from Supabase
                 </p>
-              ) : null}
-            </article>
-          ))
-        )}
+                <p className="mt-1 break-words font-mono text-[11px] text-rose-800">
+                  {dbError}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void loadRsvps()}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 text-xs font-medium text-rose-900 hover:bg-rose-100/60"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Retry</span>
+                  </button>
+                  {isPermissionError ? (
+                    <button
+                      type="button"
+                      onClick={handleCopySql}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 text-xs font-medium text-rose-900 hover:bg-rose-100/60"
+                    >
+                      {sqlCopied ? (
+                        <Check className="h-3.5 w-3.5" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>{sqlCopied ? 'Setup SQL Copied' : 'Copy Supabase Setup SQL'}</span>
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Summary Cards */}
+        <div className="mt-6 grid grid-cols-3 gap-2.5">
+          <div className="rounded-xl border border-stone-200 bg-white px-3 py-4 text-center shadow-2xs">
+            <p
+              className="font-serif-editorial text-3xl font-semibold tabular-nums"
+              style={{ color: safeTheme.accent }}
+            >
+              {stats.confirmedPax}
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-stone-800">
+              Total Confirmed Pax
+            </p>
+            <p className="text-[10px] text-stone-500 tabular-nums">
+              {stats.attendingParties} {stats.attendingParties === 1 ? 'party' : 'parties'}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-stone-200 bg-white px-3 py-4 text-center shadow-2xs">
+            <p className="font-serif-editorial text-3xl font-semibold text-stone-900 tabular-nums">
+              {stats.declinedCount}
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-stone-800">
+              Total Declined
+            </p>
+            <p className="text-[10px] text-stone-500">Unable to attend</p>
+          </div>
+
+          <div className="rounded-xl border border-stone-200 bg-white px-3 py-4 text-center shadow-2xs">
+            <p className="font-serif-editorial text-3xl font-semibold text-stone-900 tabular-nums">
+              {stats.totalResponses}
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-stone-800">
+              Total Responses
+            </p>
+            <p className="text-[10px] text-stone-500">Live count</p>
+          </div>
+        </div>
+
+        {/* Search & Status Filter */}
+        <div className="mt-5 space-y-2.5">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-stone-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search guest name or wish..."
+              aria-label="Search guest name or wish"
+              className="min-h-[44px] w-full rounded-lg border border-stone-200 bg-white pr-3.5 pl-10 text-sm text-stone-800 placeholder:text-stone-400 focus:border-stone-400 focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-stone-200/70 p-1">
+            {(['all', 'attending', 'declined'] as StatusFilter[]).map((tab) => {
+              const active = filter === tab;
+              const label =
+                tab === 'all' ? 'All' : tab === 'attending' ? 'Attending' : 'Declined';
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setFilter(tab)}
+                  className={`min-h-[38px] rounded-md px-2 text-xs font-medium whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-white text-stone-900 shadow-2xs'
+                      : 'bg-transparent text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Guest List */}
+        <div className="mt-5 divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
+          {loading && safeRows.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2.5 px-4 py-12 text-center">
+              <div
+                className="h-6 w-6 animate-spin rounded-full border-2 border-t-transparent"
+                style={{ borderColor: safeTheme.accent, borderTopColor: 'transparent' }}
+              />
+              <p className="text-xs font-medium text-stone-500">
+                Loading RSVP responses...
+              </p>
+            </div>
+          ) : filteredRows.length === 0 ? (
+            <p className="px-4 py-10 text-center text-xs text-stone-500">
+              {safeRows.length === 0
+                ? 'No RSVP responses received for this invitation yet.'
+                : 'No RSVP responses match your search filter.'}
+            </p>
+          ) : (
+            filteredRows.map((row) => (
+              <article key={row.id} className="px-4 py-4">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="font-serif-editorial text-lg font-medium text-stone-900">
+                    {row.guestName || 'Guest'}
+                  </h2>
+                  <span
+                    className="shrink-0 text-xs font-semibold tabular-nums"
+                    style={{
+                      color: row.status === 'attending' ? safeTheme.accent : '#78716C',
+                    }}
+                  >
+                    {row.status === 'attending' ? `${row.guestCount || 1} pax` : '0 pax'}
+                  </span>
+                </div>
+
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500">
+                  <span
+                    style={{
+                      color: row.status === 'attending' ? safeTheme.accent : '#78716C',
+                    }}
+                  >
+                    {row.status === 'attending' ? 'Attending' : 'Declined'}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatShortDate(row.createdAt)}</span>
+                </div>
+
+                {row.message ? (
+                  <p className="mt-2 text-sm leading-relaxed text-stone-700">
+                    {row.message}
+                  </p>
+                ) : null}
+              </article>
+            ))
+          )}
+        </div>
       </div>
     </div>
   );

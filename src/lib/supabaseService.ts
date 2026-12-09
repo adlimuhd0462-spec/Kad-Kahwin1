@@ -9,15 +9,18 @@ export interface SupabaseInvitationRow {
 }
 
 export interface SupabaseRsvpRow {
-  id: string | number;
-  invitation_slug: string;
-  guest_name: string;
-  attending: boolean;
-  guest_count: number;
+  id?: string | number | null;
+  invitation_slug?: string | null;
+  guest_name?: string | null;
+  name?: string | null;
+  attending?: boolean | string | number | null;
+  status?: string | null;
+  guest_count?: number | string | null;
+  pax?: number | string | null;
   message?: string | null;
   wish?: string | null;
   approved?: boolean | null;
-  created_at?: string;
+  created_at?: string | null;
 }
 
 export const SUPABASE_SETUP_SQL = `-- Run this in your Supabase SQL Editor to enable invitations & real-time RSVPs
@@ -71,7 +74,7 @@ CREATE POLICY "Public insert rsvps" ON public.rsvps
 ALTER PUBLICATION supabase_realtime ADD TABLE public.rsvps;`;
 
 export function normalizeSlug(raw: string): string {
-  return raw
+  return String(raw ?? '')
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, '-')
@@ -80,15 +83,41 @@ export function normalizeSlug(raw: string): string {
     .slice(0, 64);
 }
 
-export function mapRsvpRowToWish(row: SupabaseRsvpRow): RsvpWish {
-  const attending = Boolean(row.attending);
+export function mapRsvpRowToWish(row: SupabaseRsvpRow | null | undefined): RsvpWish {
+  const safeRow = row && typeof row === 'object' ? row : {};
+  const attending =
+    safeRow.attending === true ||
+    safeRow.attending === 'true' ||
+    safeRow.attending === 1 ||
+    String(safeRow.status ?? '')
+      .trim()
+      .toLowerCase() === 'attending';
+
+  const rawName = safeRow.guest_name ?? safeRow.name ?? 'Guest';
+  const guestName = String(rawName ?? 'Guest').trim() || 'Guest';
+
+  const rawCount = Number(safeRow.guest_count ?? safeRow.pax ?? 1);
+  const safeCount = Number.isFinite(rawCount) && rawCount > 0 ? Math.round(rawCount) : 1;
+
+  const rawWish = safeRow.wish ?? safeRow.message ?? '';
+  const message = rawWish == null ? '' : String(rawWish);
+
+  const createdAt = safeRow.created_at
+    ? String(safeRow.created_at)
+    : new Date().toISOString();
+
+  const id =
+    safeRow.id !== null && safeRow.id !== undefined && String(safeRow.id) !== ''
+      ? String(safeRow.id)
+      : `rsvp-${Math.random().toString(36).slice(2, 10)}`;
+
   return {
-    id: String(row.id),
-    guestName: row.guest_name || 'Guest',
+    id,
+    guestName,
     status: attending ? 'attending' : 'declined',
-    guestCount: attending ? Math.max(1, Number(row.guest_count) || 1) : 0,
-    message: row.message ?? row.wish ?? '',
-    createdAt: row.created_at || new Date().toISOString(),
+    guestCount: attending ? safeCount : 0,
+    message,
+    createdAt,
   };
 }
 
@@ -150,24 +179,32 @@ export async function upsertInvitation(
     };
   }
 
-  const { error } = await supabase.from('invitations').upsert(
-    {
-      slug: cleanSlug,
-      config,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'slug' },
-  );
+  try {
+    const { error } = await supabase.from('invitations').upsert(
+      {
+        slug: cleanSlug,
+        config,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'slug' },
+    );
 
-  if (error) {
-    const isPerm =
-      error.code === '42501' ||
-      error.message.toLowerCase().includes('permission denied') ||
-      error.message.toLowerCase().includes('row-level security');
-    return { ok: false, error: error.message, isPermissionError: isPerm };
+    if (error) {
+      const isPerm =
+        error.code === '42501' ||
+        error.message.toLowerCase().includes('permission denied') ||
+        error.message.toLowerCase().includes('row-level security');
+      return { ok: false, error: error.message, isPermissionError: isPerm };
+    }
+
+    return { ok: true, error: null, isPermissionError: false };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to save invitation',
+      isPermissionError: false,
+    };
   }
-
-  return { ok: true, error: null, isPermissionError: false };
 }
 
 export async function fetchApprovedWishes(slug: string): Promise<{
@@ -177,22 +214,30 @@ export async function fetchApprovedWishes(slug: string): Promise<{
   const cleanSlug = normalizeSlug(slug);
   if (!cleanSlug) return { wishes: [], error: null };
 
-  const { data, error } = await supabase
-    .from('rsvps')
-    .select('*')
-    .eq('invitation_slug', cleanSlug)
-    .order('created_at', { ascending: false });
+  try {
+    const { data, error } = await supabase
+      .from('rsvps')
+      .select('*')
+      .eq('invitation_slug', cleanSlug)
+      .order('created_at', { ascending: false });
 
-  if (error) {
-    return { wishes: [], error: error.message };
+    if (error) {
+      return { wishes: [], error: error.message };
+    }
+
+    const safeRows = Array.isArray(data) ? (data as SupabaseRsvpRow[]) : [];
+    return {
+      wishes: safeRows
+        .filter((row) => row && row.approved !== false)
+        .map(mapRsvpRowToWish),
+      error: null,
+    };
+  } catch (err) {
+    return {
+      wishes: [],
+      error: err instanceof Error ? err.message : 'Failed to fetch wishes',
+    };
   }
-
-  return {
-    wishes: ((data as SupabaseRsvpRow[]) || [])
-      .filter((row) => row.approved !== false)
-      .map(mapRsvpRowToWish),
-    error: null,
-  };
 }
 
 export async function fetchAllRsvpsForCouple(slug: string): Promise<{
@@ -205,24 +250,35 @@ export async function fetchAllRsvpsForCouple(slug: string): Promise<{
     return { wishes: [], error: null, isPermissionError: false };
   }
 
-  const { data, error } = await supabase
-    .from('rsvps')
-    .select('*')
-    .eq('invitation_slug', cleanSlug)
-    .order('created_at', { ascending: false });
+  try {
+    const { data, error } = await supabase
+      .from('rsvps')
+      .select('*')
+      .eq('invitation_slug', cleanSlug)
+      .order('created_at', { ascending: false });
 
-  if (error) {
-    const isPerm =
-      error.code === '42501' ||
-      error.message.toLowerCase().includes('permission denied');
-    return { wishes: [], error: error.message, isPermissionError: isPerm };
+    if (error) {
+      const msg = error.message || 'Unknown Supabase query error';
+      const isPerm =
+        error.code === '42501' ||
+        msg.toLowerCase().includes('permission denied') ||
+        msg.toLowerCase().includes('row-level security');
+      return { wishes: [], error: msg, isPermissionError: isPerm };
+    }
+
+    const safeRows = Array.isArray(data) ? (data as SupabaseRsvpRow[]) : [];
+    return {
+      wishes: safeRows.map(mapRsvpRowToWish),
+      error: null,
+      isPermissionError: false,
+    };
+  } catch (err) {
+    return {
+      wishes: [],
+      error: err instanceof Error ? err.message : 'Failed to load RSVP responses',
+      isPermissionError: false,
+    };
   }
-
-  return {
-    wishes: ((data as SupabaseRsvpRow[]) || []).map(mapRsvpRowToWish),
-    error: null,
-    isPermissionError: false,
-  };
 }
 
 export async function submitRsvpToSupabase(
@@ -246,30 +302,37 @@ export async function submitRsvpToSupabase(
     message: input.message.trim().slice(0, 800),
   };
 
-  let { data, error } = await supabase
-    .from('rsvps')
-    .insert({ ...basePayload, approved: true })
-    .select('*')
-    .single();
-
-  if (error && error.message.toLowerCase().includes('approved')) {
-    const retry = await supabase
+  try {
+    let { data, error } = await supabase
       .from('rsvps')
-      .insert(basePayload)
+      .insert({ ...basePayload, approved: true })
       .select('*')
       .single();
-    data = retry.data;
-    error = retry.error;
-  }
 
-  if (error) {
-    return { wish: null, error: error.message };
-  }
+    if (error && error.message.toLowerCase().includes('approved')) {
+      const retry = await supabase
+        .from('rsvps')
+        .insert(basePayload)
+        .select('*')
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
-  return {
-    wish: mapRsvpRowToWish(data as SupabaseRsvpRow),
-    error: null,
-  };
+    if (error) {
+      return { wish: null, error: error.message };
+    }
+
+    return {
+      wish: mapRsvpRowToWish(data as SupabaseRsvpRow),
+      error: null,
+    };
+  } catch (err) {
+    return {
+      wish: null,
+      error: err instanceof Error ? err.message : 'Could not submit RSVP',
+    };
+  }
 }
 
 export function subscribeToRsvps(
@@ -279,25 +342,33 @@ export function subscribeToRsvps(
   const cleanSlug = normalizeSlug(slug);
   if (!cleanSlug) return () => {};
 
-  const channel: RealtimeChannel = supabase
-    .channel(`rsvps-${cleanSlug}`)
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'rsvps',
-        filter: `invitation_slug=eq.${cleanSlug}`,
-      },
-      () => {
-        onInsertOrUpdate();
-      },
-    )
-    .subscribe();
+  try {
+    const channel: RealtimeChannel = supabase
+      .channel(`rsvps-${cleanSlug}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'rsvps',
+          filter: `invitation_slug=eq.${cleanSlug}`,
+        },
+        () => {
+          onInsertOrUpdate();
+        },
+      )
+      .subscribe();
 
-  return () => {
-    void supabase.removeChannel(channel);
-  };
+    return () => {
+      try {
+        void supabase.removeChannel(channel);
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  } catch {
+    return () => {};
+  }
 }
 
 export function buildShortGuestUrl(slug: string): string {

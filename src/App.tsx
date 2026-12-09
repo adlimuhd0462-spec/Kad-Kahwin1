@@ -26,6 +26,7 @@ import { NaturalSideBorders } from './components/NaturalSideBorders';
 import { PinPromptModal } from './components/PinPromptModal';
 import { AdminEditorDrawer } from './components/AdminEditorDrawer';
 import { CoupleRsvpDashboard } from './components/CoupleRsvpDashboard';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 interface InitialRouteState {
   coupleSlug: string;
@@ -180,12 +181,13 @@ export default function App() {
   }, [activeSlug]);
 
   useEffect(() => {
+    if (showRsvpDashboard) return;
     void refreshApprovedWishes();
     const unsubscribe = subscribeToRsvps(activeSlug, () => {
       void refreshApprovedWishes();
     });
     return unsubscribe;
-  }, [activeSlug, refreshApprovedWishes]);
+  }, [activeSlug, refreshApprovedWishes, showRsvpDashboard]);
 
   const handleDataChange = (next: WeddingData) => {
     setWeddingData(next);
@@ -263,6 +265,9 @@ export default function App() {
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete('rsvp');
+      if (activeSlug) {
+        url.searchParams.set('c', activeSlug);
+      }
       window.history.replaceState({}, '', url.toString());
     } catch {
       // Ignore URL update errors
@@ -271,43 +276,50 @@ export default function App() {
 
   const ceremonyYear = resolvedData.ceremonyDate?.slice(0, 4) || '2027';
 
+  if (showRsvpDashboard) {
+    return (
+      <ErrorBoundary>
+        <CoupleRsvpDashboard
+          slug={activeSlug}
+          data={weddingData}
+          fallbackWishes={wishes}
+          theme={theme}
+          onBackToInvitation={handleCloseRsvpReport}
+        />
+      </ErrorBoundary>
+    );
+  }
+
   return (
-    <div
-      className="min-h-[100dvh] w-full transition-colors duration-300 lg:flex lg:justify-center"
-      style={{ backgroundColor: isLoadingInvite ? '#1F1B18' : theme.outerBackdrop }}
-    >
-      {/* Centered Mobile Frame (max-width 480px) */}
-      <main
-        className={`paper-grain relative mx-auto min-h-[100dvh] w-full max-w-[480px] overflow-x-hidden shadow-2xl transition-all duration-300 ${
-          isEditorOpen && !showRsvpDashboard ? 'lg:mr-[420px] lg:ml-auto' : ''
-        }`}
-        style={{
-          backgroundColor: isLoadingInvite ? '#FAF7F2' : theme.canvasBg,
-          color: isLoadingInvite ? '#241F1C' : theme.inkPrimary,
-        }}
+    <ErrorBoundary>
+      <div
+        className="min-h-[100dvh] w-full transition-colors duration-300 lg:flex lg:justify-center"
+        style={{ backgroundColor: isLoadingInvite ? '#1F1B18' : theme.outerBackdrop }}
       >
-        {isLoadingInvite || !weddingData ? (
-          <div
-            className="flex min-h-[100dvh] flex-col items-center justify-center gap-3.5 px-6 text-center"
-            style={{ backgroundColor: '#FAF7F2', color: '#695E56' }}
-          >
+        {/* Centered Mobile Frame (max-width 480px) */}
+        <main
+          className={`paper-grain relative mx-auto min-h-[100dvh] w-full max-w-[480px] overflow-x-hidden shadow-2xl transition-all duration-300 ${
+            isEditorOpen ? 'lg:mr-[420px] lg:ml-auto' : ''
+          }`}
+          style={{
+            backgroundColor: isLoadingInvite ? '#FAF7F2' : theme.canvasBg,
+            color: isLoadingInvite ? '#241F1C' : theme.inkPrimary,
+          }}
+        >
+          {isLoadingInvite || !weddingData ? (
             <div
-              className="h-7 w-7 animate-spin rounded-full border-2 border-t-transparent"
-              style={{ borderColor: '#B89450', borderTopColor: 'transparent' }}
-            />
-            <p className="font-serif-editorial text-xl italic" style={{ color: '#241F1C' }}>
-              Loading Invitation...
-            </p>
-          </div>
-        ) : showRsvpDashboard ? (
-          <CoupleRsvpDashboard
-            slug={activeSlug}
-            data={weddingData}
-            fallbackWishes={wishes}
-            theme={theme}
-            onBackToInvitation={handleCloseRsvpReport}
-          />
-        ) : (
+              className="flex min-h-[100dvh] flex-col items-center justify-center gap-3.5 px-6 text-center"
+              style={{ backgroundColor: '#FAF7F2', color: '#695E56' }}
+            >
+              <div
+                className="h-7 w-7 animate-spin rounded-full border-2 border-t-transparent"
+                style={{ borderColor: '#B89450', borderTopColor: 'transparent' }}
+              />
+              <p className="font-serif-editorial text-xl italic" style={{ color: '#241F1C' }}>
+                Loading Invitation...
+              </p>
+            </div>
+          ) : (
           <>
             {loadError && isEditorOpen ? (
               <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900">
@@ -440,6 +452,7 @@ export default function App() {
           />
         ) : null}
       </AnimatePresence>
-    </div>
+      </div>
+    </ErrorBoundary>
   );
 }
