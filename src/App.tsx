@@ -87,10 +87,15 @@ export default function App() {
   const [musicPlaying, setMusicPlaying] = useState(false);
 
   // Hidden Admin Editor & Couple RSVP Report view states
-  const [isEditorOpen, setIsEditorOpen] = useState(initialRef.current.isEditParam);
+  // Never unlock Admin Editor automatically on ?edit=true — always require PIN lock modal first
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [pendingEditUnlock, setPendingEditUnlock] = useState(
+    initialRef.current.isEditParam && !initialRef.current.isRsvpDashboardParam,
+  );
   const [showRsvpDashboard, setShowRsvpDashboard] = useState(
     initialRef.current.isRsvpDashboardParam,
   );
+  const [rsvpUnlocked, setRsvpUnlocked] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
 
   // Triple-tap tracking for secret footer trigger
@@ -199,12 +204,13 @@ export default function App() {
 
   const handleAddWish = async (
     wishInput: Omit<RsvpWish, 'id' | 'createdAt'>,
-  ): Promise<{ ok: boolean; error?: string }> => {
+  ): Promise<{ ok: boolean; error?: string; isNetworkError?: boolean }> => {
     const res = await submitRsvpToSupabase(activeSlug, wishInput);
     if (res.error || !res.wish) {
       return {
         ok: false,
         error: res.error || 'Could not save RSVP to Supabase.',
+        isNetworkError: res.isNetworkError,
       };
     }
 
@@ -248,6 +254,7 @@ export default function App() {
   };
 
   const handleOpenRsvpReport = () => {
+    setRsvpUnlocked(true);
     setShowRsvpDashboard(true);
     setIsEditorOpen(false);
     try {
@@ -274,9 +281,60 @@ export default function App() {
     }
   };
 
+  const handleDismissAdminPinModal = () => {
+    setShowPinModal(false);
+    setPendingEditUnlock(false);
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('edit')) {
+        url.searchParams.delete('edit');
+        window.history.replaceState({}, '', url.toString());
+      }
+    } catch {
+      // Ignore URL errors
+    }
+  };
+
   const ceremonyYear = resolvedData.ceremonyDate?.slice(0, 4) || '2027';
+  const expectedAdminPin = (resolvedData.adminPin ?? '').trim() || '1234';
+  const configuredRsvpPin = (resolvedData.coupleRsvpPin ?? '').trim();
 
   if (showRsvpDashboard) {
+    if (isLoadingInvite || !weddingData) {
+      return (
+        <ErrorBoundary>
+          <div className="flex min-h-screen w-full flex-col items-center justify-center gap-3.5 bg-[#FAF8F5] px-6 text-center text-stone-800">
+            <div
+              className="h-7 w-7 animate-spin rounded-full border-2 border-t-transparent"
+              style={{ borderColor: '#B89450', borderTopColor: 'transparent' }}
+            />
+            <p className="font-serif-editorial text-xl italic text-stone-900">
+              Loading RSVP Dashboard...
+            </p>
+          </div>
+        </ErrorBoundary>
+      );
+    }
+
+    if (configuredRsvpPin && !rsvpUnlocked) {
+      return (
+        <ErrorBoundary>
+          <div className="min-h-screen w-full bg-[#FAF8F5] text-stone-800">
+            <PinPromptModal
+              theme={theme}
+              mode="rsvp"
+              expectedPin={configuredRsvpPin}
+              coupleLabel={`${resolvedData.brideNickname} & ${resolvedData.groomNickname}`}
+              fullScreenBackdrop
+              cancelLabel="Back to Invitation"
+              onUnlock={() => setRsvpUnlocked(true)}
+              onClose={handleCloseRsvpReport}
+            />
+          </div>
+        </ErrorBoundary>
+      );
+    }
+
     return (
       <ErrorBoundary>
         <CoupleRsvpDashboard
@@ -284,6 +342,9 @@ export default function App() {
           data={weddingData}
           fallbackWishes={wishes}
           theme={theme}
+          onRsvpDeleted={(deletedId) =>
+            setWishes((prev) => prev.filter((item) => item.id !== deletedId))
+          }
           onBackToInvitation={handleCloseRsvpReport}
         />
       </ErrorBoundary>
@@ -422,16 +483,20 @@ export default function App() {
         )}
       </main>
 
-      {/* Hidden PIN Modal (only mounted after secret footer triple-tap) */}
+      {/* Admin PIN Lock Modal (triggered via ?edit=true / &edit=true or secret footer triple-tap) */}
       <AnimatePresence>
-        {showPinModal ? (
+        {(showPinModal || (pendingEditUnlock && !isLoadingInvite && Boolean(weddingData))) &&
+        !isEditorOpen ? (
           <PinPromptModal
             theme={theme}
+            mode="admin"
+            expectedPin={expectedAdminPin}
             onUnlock={() => {
               setShowPinModal(false);
+              setPendingEditUnlock(false);
               setIsEditorOpen(true);
             }}
-            onClose={() => setShowPinModal(false)}
+            onClose={handleDismissAdminPinModal}
           />
         ) : null}
       </AnimatePresence>

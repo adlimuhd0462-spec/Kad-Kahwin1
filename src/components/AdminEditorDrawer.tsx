@@ -684,6 +684,61 @@ export function AdminEditorDrawer({
                 />
               </div>
             </div>
+
+            {/* Security & PIN Locks */}
+            <div className="space-y-3.5 border-t border-stone-200 pt-4">
+              <div>
+                <span className={labelClass}>Security &amp; PIN Protection</span>
+                <p className="mt-0.5 text-[11px] text-stone-500">
+                  Protect the Admin Editor and optionally lock this couple&apos;s RSVP report.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="ed-couple-rsvp-pin" className={labelClass}>
+                  Couple RSVP PIN (Optional 4 digits)
+                </label>
+                <input
+                  id="ed-couple-rsvp-pin"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={data.coupleRsvpPin ?? ''}
+                  onChange={(e) =>
+                    updateField(
+                      'coupleRsvpPin',
+                      e.target.value.replace(/\D/g, '').slice(0, 4),
+                    )
+                  }
+                  placeholder="Optional (e.g. 4321)"
+                  className={inputClass}
+                />
+                <p className="mt-1 text-[11px] text-stone-500">
+                  If set, opening &amp;rsvp=true requires this 4-digit PIN. Leave blank for no PIN.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="ed-admin-pin" className={labelClass}>
+                  Admin Editor PIN (4 digits)
+                </label>
+                <input
+                  id="ed-admin-pin"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={data.adminPin ?? '1234'}
+                  onChange={(e) =>
+                    updateField('adminPin', e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  placeholder="1234"
+                  className={inputClass}
+                />
+                <p className="mt-1 text-[11px] text-stone-500">
+                  Required for ?edit=true and footer triple-tap (defaults to 1234 if left blank).
+                </p>
+              </div>
+            </div>
           </>
         ) : null}
 

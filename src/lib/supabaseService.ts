@@ -45,7 +45,7 @@ CREATE INDEX IF NOT EXISTS rsvps_invitation_slug_idx ON public.rsvps (invitation
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.invitations TO anon, authenticated;
-GRANT SELECT, INSERT ON public.rsvps TO anon, authenticated;
+GRANT SELECT, INSERT, DELETE ON public.rsvps TO anon, authenticated;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
 
 ALTER TABLE public.invitations ENABLE ROW LEVEL SECURITY;
@@ -70,6 +70,10 @@ CREATE POLICY "Public read rsvps" ON public.rsvps
 DROP POLICY IF EXISTS "Public insert rsvps" ON public.rsvps;
 CREATE POLICY "Public insert rsvps" ON public.rsvps
   FOR INSERT TO anon, authenticated WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public delete rsvps" ON public.rsvps;
+CREATE POLICY "Public delete rsvps" ON public.rsvps
+  FOR DELETE TO anon, authenticated USING (true);
 
 ALTER PUBLICATION supabase_realtime ADD TABLE public.rsvps;`;
 
@@ -289,48 +293,112 @@ export async function submitRsvpToSupabase(
     guestCount: number;
     message: string;
   },
-): Promise<{ wish: RsvpWish | null; error: string | null }> {
+): Promise<{ wish: RsvpWish | null; error: string | null; isNetworkError: boolean }> {
   const cleanSlug = normalizeSlug(slug) || 'amira-hakim';
   const attending = input.status === 'attending';
   const count = attending ? Math.min(10, Math.max(1, Math.round(input.guestCount))) : 0;
 
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      wish: null,
+      error: 'You appear to be offline.',
+      isNetworkError: true,
+    };
+  }
+
   const basePayload = {
     invitation_slug: cleanSlug,
-    guest_name: input.guestName.trim().slice(0, 120),
+    guest_name: input.guestName.replace(/\s+/g, ' ').trim().slice(0, 120),
     attending,
     guest_count: count,
     message: input.message.trim().slice(0, 800),
   };
 
+  const withTimeout = <T,>(promise: PromiseLike<T>, ms = 12000): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error('Request timed out on slow connection'));
+      }, ms);
+      Promise.resolve(promise).then(
+        (val) => {
+          clearTimeout(timer);
+          resolve(val);
+        },
+        (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      );
+    });
+
   try {
-    let { data, error } = await supabase
-      .from('rsvps')
-      .insert({ ...basePayload, approved: true })
-      .select('*')
-      .single();
+    let { data, error } = await withTimeout(
+      supabase
+        .from('rsvps')
+        .insert({ ...basePayload, approved: true })
+        .select('*')
+        .single(),
+    );
 
     if (error && error.message.toLowerCase().includes('approved')) {
-      const retry = await supabase
-        .from('rsvps')
-        .insert(basePayload)
-        .select('*')
-        .single();
+      const retry = await withTimeout(
+        supabase.from('rsvps').insert(basePayload).select('*').single(),
+      );
       data = retry.data;
       error = retry.error;
     }
 
     if (error) {
-      return { wish: null, error: error.message };
+      const lower = error.message.toLowerCase();
+      const isNet =
+        lower.includes('fetch') ||
+        lower.includes('network') ||
+        lower.includes('timed out');
+      return { wish: null, error: error.message, isNetworkError: isNet };
     }
 
     return {
       wish: mapRsvpRowToWish(data as SupabaseRsvpRow),
       error: null,
+      isNetworkError: false,
     };
   } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not submit RSVP';
     return {
       wish: null,
-      error: err instanceof Error ? err.message : 'Could not submit RSVP',
+      error: msg,
+      isNetworkError: true,
+    };
+  }
+}
+
+export async function deleteRsvpById(
+  id: string,
+): Promise<{ ok: boolean; error: string | null; isPermissionError: boolean }> {
+  const cleanId = String(id ?? '').trim();
+  if (!cleanId) {
+    return { ok: false, error: 'Missing RSVP row ID.', isPermissionError: false };
+  }
+
+  try {
+    const { error } = await supabase.from('rsvps').delete().eq('id', cleanId);
+
+    if (error) {
+      const msg = error.message || 'Could not delete RSVP entry.';
+      const lower = msg.toLowerCase();
+      const isPerm =
+        error.code === '42501' ||
+        lower.includes('permission denied') ||
+        lower.includes('row-level security');
+      return { ok: false, error: msg, isPermissionError: isPerm };
+    }
+
+    return { ok: true, error: null, isPermissionError: false };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to delete RSVP entry.',
+      isPermissionError: false,
     };
   }
 }

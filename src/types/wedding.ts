@@ -54,6 +54,9 @@ export interface WeddingData {
   coverSubtitle: string;
   coverMonogram: string;
   coverVenueTeaser: string;
+  // Optional PIN locks
+  adminPin?: string;
+  coupleRsvpPin?: string;
 }
 
 export interface RsvpWish {
@@ -111,6 +114,8 @@ export const DEFAULT_WEDDING_DATA: WeddingData = {
   coverSubtitle: 'Walimatulurus',
   coverMonogram: 'A & H',
   coverVenueTeaser: 'Glasshouse Seputeh · Kuala Lumpur',
+  adminPin: '1234',
+  coupleRsvpPin: '',
 };
 
 export const INITIAL_WISHES: RsvpWish[] = [

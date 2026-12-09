@@ -5,12 +5,15 @@ import {
   Check,
   Copy,
   Download,
+  Loader2,
   RefreshCw,
   Search,
+  Trash2,
 } from 'lucide-react';
 import { THEME_PRESETS, ThemePalette } from '../data/themes';
 import { RsvpWish, WeddingData } from '../types/wedding';
 import {
+  deleteRsvpById,
   fetchAllRsvpsForCouple,
   normalizeSlug,
   subscribeToRsvps,
@@ -22,6 +25,7 @@ interface CoupleRsvpDashboardProps {
   data?: WeddingData | null;
   fallbackWishes?: RsvpWish[] | null;
   theme?: ThemePalette | null;
+  onRsvpDeleted?: (deletedId: string) => void;
   onBackToInvitation: () => void;
 }
 
@@ -48,6 +52,7 @@ export function CoupleRsvpDashboard({
   data,
   fallbackWishes,
   theme,
+  onRsvpDeleted,
   onBackToInvitation,
 }: CoupleRsvpDashboardProps) {
   const cleanSlug = normalizeSlug(slug) || 'amira-hakim';
@@ -59,6 +64,9 @@ export function CoupleRsvpDashboard({
   const [dbError, setDbError] = useState<string | null>(null);
   const [isPermissionError, setIsPermissionError] = useState(false);
   const [sqlCopied, setSqlCopied] = useState(false);
+
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('all');
@@ -119,6 +127,27 @@ export function CoupleRsvpDashboard({
       return guestName.includes(q) || message.includes(q);
     });
   }, [safeRows, filter, searchQuery]);
+
+  const handleConfirmDelete = async (row: RsvpWish) => {
+    if (deletingId) return;
+    setDeletingId(row.id);
+    setDbError(null);
+    setIsPermissionError(false);
+
+    const res = await deleteRsvpById(row.id);
+    setDeletingId(null);
+
+    if (!res.ok) {
+      setDbError(res.error || 'Could not remove RSVP entry.');
+      setIsPermissionError(res.isPermissionError);
+      setConfirmDeleteId(null);
+      return;
+    }
+
+    setConfirmDeleteId(null);
+    setRows((prev) => prev.filter((item) => item.id !== row.id));
+    onRsvpDeleted?.(row.id);
+  };
 
   const handleExportCsv = () => {
     const headers = ['Guest Name', 'Status', 'Pax Count', 'Wish / Message', 'Submitted At'];
@@ -226,7 +255,7 @@ export function CoupleRsvpDashboard({
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-rose-950">
-                  Unable to load RSVPs from Supabase
+                  Supabase request could not complete
                 </p>
                 <p className="mt-1 break-words font-mono text-[11px] text-rose-800">
                   {dbError}
@@ -354,41 +383,103 @@ export function CoupleRsvpDashboard({
                 : 'No RSVP responses match your search filter.'}
             </p>
           ) : (
-            filteredRows.map((row) => (
-              <article key={row.id} className="px-4 py-4">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="font-serif-editorial text-lg font-medium text-stone-900">
-                    {row.guestName || 'Guest'}
-                  </h2>
-                  <span
-                    className="shrink-0 text-xs font-semibold tabular-nums"
-                    style={{
-                      color: row.status === 'attending' ? safeTheme.accent : '#78716C',
-                    }}
-                  >
-                    {row.status === 'attending' ? `${row.guestCount || 1} pax` : '0 pax'}
-                  </span>
-                </div>
+            filteredRows.map((row) => {
+              const isConfirming = confirmDeleteId === row.id;
+              const isDeleting = deletingId === row.id;
+              return (
+                <article key={row.id} className="px-4 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h2 className="truncate font-serif-editorial text-lg font-medium text-stone-900">
+                          {row.guestName || 'Guest'}
+                        </h2>
+                        <span
+                          className="shrink-0 text-xs font-semibold tabular-nums"
+                          style={{
+                            color: row.status === 'attending' ? safeTheme.accent : '#78716C',
+                          }}
+                        >
+                          {row.status === 'attending' ? `${row.guestCount || 1} pax` : '0 pax'}
+                        </span>
+                      </div>
 
-                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500">
-                  <span
-                    style={{
-                      color: row.status === 'attending' ? safeTheme.accent : '#78716C',
-                    }}
-                  >
-                    {row.status === 'attending' ? 'Attending' : 'Declined'}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{formatShortDate(row.createdAt)}</span>
-                </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500">
+                        <span
+                          style={{
+                            color: row.status === 'attending' ? safeTheme.accent : '#78716C',
+                          }}
+                        >
+                          {row.status === 'attending' ? 'Attending' : 'Declined'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{formatShortDate(row.createdAt)}</span>
+                      </div>
+                    </div>
 
-                {row.message ? (
-                  <p className="mt-2 text-sm leading-relaxed text-stone-700">
-                    {row.message}
-                  </p>
-                ) : null}
-              </article>
-            ))
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={() =>
+                        setConfirmDeleteId((prev) => (prev === row.id ? null : row.id))
+                      }
+                      aria-label={`Delete ${row.guestName || 'Guest'} from RSVP list`}
+                      title="Delete"
+                      className="inline-flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg border border-stone-200 text-stone-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                    >
+                      {isDeleting ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-rose-700" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+
+                  {row.message ? (
+                    <p className="mt-2 text-sm leading-relaxed text-stone-700">
+                      {row.message}
+                    </p>
+                  ) : null}
+
+                  {isConfirming ? (
+                    <div
+                      role="alertdialog"
+                      aria-label={`Confirm removing ${row.guestName || 'Guest'}`}
+                      className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5"
+                    >
+                      <span className="text-xs font-medium text-rose-900">
+                        Remove {row.guestName || 'Guest'} from the RSVP list?
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="min-h-[34px] rounded-md border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={() => void handleConfirmDelete(row)}
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-md bg-rose-700 px-2.5 text-xs font-medium text-white hover:bg-rose-800 disabled:opacity-65"
+                        >
+                          {isDeleting ? (
+                            <>
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                              <span>Removing...</span>
+                            </>
+                          ) : (
+                            <span>Remove</span>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })
           )}
         </div>
       </div>
