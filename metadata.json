@@ -1,0 +1,6 @@
+{
+  "name": "Amira & Hakim — Digital Wedding Invitation",
+  "description": "An elegant, mobile-first digital wedding invitation with envelope cover reveal, live countdown, interactive venue map, RSVP guestbook, ambient music, and hidden editor mode.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

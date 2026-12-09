@@ -1,0 +1,388 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Volume2, VolumeX } from 'lucide-react';
+import { THEME_PRESETS } from './data/themes';
+import {
+  DEFAULT_WEDDING_DATA,
+  INITIAL_WISHES,
+  RsvpWish,
+  WeddingData,
+} from './types/wedding';
+import { decodeWeddingData } from './utils/shareCodec';
+import { ambientMusic } from './utils/ambientMusic';
+import {
+  fetchApprovedWishes,
+  fetchInvitationBySlug,
+  normalizeSlug,
+  submitRsvpToSupabase,
+  subscribeToRsvps,
+} from './lib/supabaseService';
+import { CoverReveal } from './components/CoverReveal';
+import { CoupleAndParents } from './components/CoupleAndParents';
+import { CeremonyCountdown } from './components/CeremonyCountdown';
+import { VenueLocation } from './components/VenueLocation';
+import { RsvpAndWishes } from './components/RsvpAndWishes';
+import { NaturalSideBorders } from './components/NaturalSideBorders';
+import { PinPromptModal } from './components/PinPromptModal';
+import { AdminEditorDrawer } from './components/AdminEditorDrawer';
+import { CoupleRsvpDashboard } from './components/CoupleRsvpDashboard';
+
+interface InitialRouteState {
+  coupleSlug: string;
+  hasExplicitSlug: boolean;
+  isEditParam: boolean;
+  isRsvpDashboardParam: boolean;
+  fallbackData: WeddingData;
+}
+
+function getInitialRouteState(): InitialRouteState {
+  if (typeof window === 'undefined') {
+    return {
+      coupleSlug: 'amira-hakim',
+      hasExplicitSlug: false,
+      isEditParam: false,
+      isRsvpDashboardParam: false,
+      fallbackData: DEFAULT_WEDDING_DATA,
+    };
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const rawSlug = params.get('c') || '';
+  const cleanSlug = normalizeSlug(rawSlug);
+  const isEditParam = params.get('edit') === 'true';
+  const isRsvpDashboardParam = params.get('rsvp') === 'true';
+  const legacyEncoded = params.get('d');
+
+  let fallbackData = DEFAULT_WEDDING_DATA;
+  if (legacyEncoded) {
+    const decoded = decodeWeddingData(legacyEncoded);
+    if (decoded) fallbackData = decoded;
+  }
+
+  return {
+    coupleSlug: cleanSlug || 'amira-hakim',
+    hasExplicitSlug: Boolean(cleanSlug),
+    isEditParam,
+    isRsvpDashboardParam,
+    fallbackData,
+  };
+}
+
+export default function App() {
+  const initialRef = useRef(getInitialRouteState());
+  const [coupleSlug, setCoupleSlug] = useState<string>(initialRef.current.coupleSlug);
+  const [weddingData, setWeddingData] = useState<WeddingData>(initialRef.current.fallbackData);
+  const [wishes, setWishes] = useState<RsvpWish[]>(
+    initialRef.current.hasExplicitSlug ? [] : INITIAL_WISHES,
+  );
+  const [isLoadingInvite, setIsLoadingInvite] = useState<boolean>(
+    initialRef.current.hasExplicitSlug,
+  );
+  const [isOpened, setIsOpened] = useState(false);
+  const [musicPlaying, setMusicPlaying] = useState(false);
+
+  // Hidden Admin Editor & Couple RSVP Report view states
+  const [isEditorOpen, setIsEditorOpen] = useState(initialRef.current.isEditParam);
+  const [showRsvpDashboard, setShowRsvpDashboard] = useState(
+    initialRef.current.isRsvpDashboardParam,
+  );
+  const [showPinModal, setShowPinModal] = useState(false);
+
+  // Triple-tap tracking for secret footer trigger
+  const tapTimestampsRef = useRef<number[]>([]);
+
+  const theme = THEME_PRESETS[weddingData.theme] ?? THEME_PRESETS.champagne;
+
+  useEffect(() => {
+    document.title = `${weddingData.brideNickname} & ${weddingData.groomNickname} — Digital Wedding Invitation`;
+  }, [weddingData.brideNickname, weddingData.groomNickname]);
+
+  useEffect(() => {
+    return () => {
+      ambientMusic.stop();
+    };
+  }, []);
+
+  // Load invitation config from Supabase when ?c=<slug> is present
+  useEffect(() => {
+    if (!initialRef.current.hasExplicitSlug) {
+      setIsLoadingInvite(false);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      const res = await fetchInvitationBySlug(initialRef.current.coupleSlug);
+      if (cancelled) return;
+      if (res.data) {
+        setWeddingData(res.data);
+      }
+      setIsLoadingInvite(false);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Load approved wishes from Supabase & subscribe to real-time updates
+  const activeSlug = normalizeSlug(coupleSlug) || 'amira-hakim';
+
+  const refreshApprovedWishes = useCallback(async () => {
+    const res = await fetchApprovedWishes(activeSlug);
+    if (!res.error) {
+      if (res.wishes.length > 0 || initialRef.current.hasExplicitSlug) {
+        setWishes(res.wishes);
+      }
+    }
+  }, [activeSlug]);
+
+  useEffect(() => {
+    void refreshApprovedWishes();
+    const unsubscribe = subscribeToRsvps(activeSlug, () => {
+      void refreshApprovedWishes();
+    });
+    return unsubscribe;
+  }, [activeSlug, refreshApprovedWishes]);
+
+  const handleDataChange = (next: WeddingData) => {
+    setWeddingData(next);
+  };
+
+  const handleResetData = () => {
+    setWeddingData(DEFAULT_WEDDING_DATA);
+  };
+
+  const handleAddWish = async (
+    wishInput: Omit<RsvpWish, 'id' | 'createdAt'>,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await submitRsvpToSupabase(activeSlug, wishInput);
+    if (res.error || !res.wish) {
+      return {
+        ok: false,
+        error: res.error || 'Could not save RSVP to Supabase.',
+      };
+    }
+
+    setWishes((prev) => {
+      if (prev.some((item) => item.id === res.wish!.id)) return prev;
+      return [res.wish!, ...prev];
+    });
+    return { ok: true };
+  };
+
+  const handleToggleMusic = () => {
+    if (musicPlaying) {
+      ambientMusic.stop();
+      setMusicPlaying(false);
+    } else {
+      const started = ambientMusic.start();
+      setMusicPlaying(started);
+    }
+  };
+
+  const handleOpenInvitation = (withMusic: boolean) => {
+    setIsOpened(true);
+    if (withMusic && !musicPlaying) {
+      const started = ambientMusic.start();
+      setMusicPlaying(started);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleFooterTap = () => {
+    if (isEditorOpen) return;
+    const now = Date.now();
+    const recent = tapTimestampsRef.current.filter((t) => now - t < 900);
+    recent.push(now);
+    tapTimestampsRef.current = recent;
+
+    if (recent.length >= 3) {
+      tapTimestampsRef.current = [];
+      setShowPinModal(true);
+    }
+  };
+
+  const handleOpenRsvpReport = () => {
+    setShowRsvpDashboard(true);
+    setIsEditorOpen(false);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('c', activeSlug);
+      url.searchParams.set('rsvp', 'true');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore URL update errors
+    }
+  };
+
+  const handleCloseRsvpReport = () => {
+    setShowRsvpDashboard(false);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('rsvp');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore URL update errors
+    }
+  };
+
+  const ceremonyYear = weddingData.ceremonyDate?.slice(0, 4) || '2027';
+
+  return (
+    <div
+      className="min-h-[100dvh] w-full transition-colors duration-300 lg:flex lg:justify-center"
+      style={{ backgroundColor: theme.outerBackdrop }}
+    >
+      {/* Centered Mobile Frame (max-width 480px) */}
+      <main
+        className={`paper-grain relative mx-auto min-h-[100dvh] w-full max-w-[480px] overflow-x-hidden shadow-2xl transition-all duration-300 ${
+          isEditorOpen && !showRsvpDashboard ? 'lg:mr-[420px] lg:ml-auto' : ''
+        }`}
+        style={{
+          backgroundColor: theme.canvasBg,
+          color: theme.inkPrimary,
+        }}
+      >
+        {showRsvpDashboard ? (
+          <CoupleRsvpDashboard
+            slug={activeSlug}
+            data={weddingData}
+            fallbackWishes={wishes}
+            theme={theme}
+            onBackToInvitation={handleCloseRsvpReport}
+          />
+        ) : isLoadingInvite ? (
+          <div
+            className="flex min-h-[100dvh] flex-col items-center justify-center gap-3 px-6 text-center"
+            style={{ backgroundColor: theme.canvasBg, color: theme.inkMuted }}
+          >
+            <div
+              className="h-7 w-7 animate-spin rounded-full border-2 border-t-transparent"
+              style={{ borderColor: theme.goldFoil, borderTopColor: 'transparent' }}
+            />
+            <p className="font-serif-editorial text-lg italic" style={{ color: theme.inkPrimary }}>
+              Preparing your invitation...
+            </p>
+          </div>
+        ) : (
+          <AnimatePresence mode="wait">
+            {!isOpened ? (
+              <CoverReveal
+                key="cover"
+                data={weddingData}
+                theme={theme}
+                musicPlaying={musicPlaying}
+                onToggleMusic={handleToggleMusic}
+                onOpen={handleOpenInvitation}
+              />
+            ) : (
+              <motion.div
+                key="invitation-body"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+                className="relative"
+              >
+                {/* Continuous Natural Botanical Borders along Left & Right Edges */}
+                <NaturalSideBorders theme={theme} />
+
+                {/* Invitation Sections */}
+                <div className="relative z-0">
+                  <CoupleAndParents data={weddingData} theme={theme} />
+                  <CeremonyCountdown data={weddingData} theme={theme} />
+                  <VenueLocation data={weddingData} theme={theme} />
+                  <RsvpAndWishes
+                    wishes={wishes}
+                    onAddWish={handleAddWish}
+                    theme={theme}
+                    coupleLabel={`${weddingData.brideNickname} & ${weddingData.groomNickname}`}
+                  />
+                </div>
+
+                {/* Quiet Editorial Footer with Secret Triple-Tap Trigger */}
+                <footer
+                  className="relative z-0 border-t px-9 py-8 text-center sm:px-10"
+                  style={{
+                    backgroundColor: theme.canvasBg,
+                    borderColor: theme.hairline,
+                  }}
+                >
+                  <p
+                    className="font-serif-editorial text-2xl italic"
+                    style={{ color: theme.inkPrimary }}
+                  >
+                    {weddingData.brideNickname} &amp; {weddingData.groomNickname}
+                  </p>
+                  <p
+                    onClick={handleFooterTap}
+                    className="mt-2 select-none text-[11px] tracking-wider"
+                    style={{ color: theme.inkMuted }}
+                  >
+                    &copy; {ceremonyYear} {weddingData.brideNickname} &amp;{' '}
+                    {weddingData.groomNickname} · All Rights Reserved
+                  </p>
+                </footer>
+
+                {/* Discreet Floating Ambient Music Toggle (bottom-right, no top header) */}
+                <div className="pointer-events-none sticky bottom-4 z-30 -mt-14 flex justify-end px-4 pb-4">
+                  <button
+                    type="button"
+                    onClick={handleToggleMusic}
+                    aria-label={musicPlaying ? 'Pause ambient music' : 'Play ambient music'}
+                    aria-pressed={musicPlaying}
+                    className="pointer-events-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
+                    style={{
+                      borderColor: theme.hairline,
+                      backgroundColor: 'rgba(255, 255, 255, 0.90)',
+                      color: musicPlaying ? theme.accent : theme.inkMuted,
+                      outlineColor: theme.accent,
+                    }}
+                  >
+                    {musicPlaying ? (
+                      <Volume2 className="h-4 w-4" />
+                    ) : (
+                      <VolumeX className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        )}
+      </main>
+
+      {/* Hidden PIN Modal (only mounted after secret footer triple-tap) */}
+      <AnimatePresence>
+        {showPinModal ? (
+          <PinPromptModal
+            theme={theme}
+            onUnlock={() => {
+              setShowPinModal(false);
+              setIsEditorOpen(true);
+            }}
+            onClose={() => setShowPinModal(false)}
+          />
+        ) : null}
+      </AnimatePresence>
+
+      {/* Hidden Admin Editor Panel (only mounted when unlocked via ?edit=true or PIN) */}
+      <AnimatePresence>
+        {isEditorOpen && !showRsvpDashboard ? (
+          <AdminEditorDrawer
+            slug={coupleSlug}
+            data={weddingData}
+            theme={theme}
+            onSlugChange={setCoupleSlug}
+            onChange={handleDataChange}
+            onReset={handleResetData}
+            onPreviewCover={() => setIsOpened((prev) => !prev)}
+            onOpenRsvpReport={handleOpenRsvpReport}
+            onClose={() => setIsEditorOpen(false)}
+          />
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
