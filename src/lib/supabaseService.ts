@@ -451,20 +451,22 @@ export function subscribeToRsvps(
 
 export const CLIENT_INVITE_BASE_URL = 'https://walimatulurus-digital.vercel.app';
 
-export function buildClientInviteUrl(slug: string): string {
+function toCleanKadJemputanPath(slug: string): string {
   const cleanSlug = normalizeSlug(slug) || 'amira-hakim';
   const pathSlug = cleanSlug.startsWith('kad-jemputan-')
     ? cleanSlug
     : `kad-jemputan-${cleanSlug}`;
-  return `${CLIENT_INVITE_BASE_URL}/${encodeURIComponent(pathSlug)}`;
+  return `/${encodeURIComponent(pathSlug)}`;
+}
+
+export function buildClientInviteUrl(slug: string): string {
+  return `${CLIENT_INVITE_BASE_URL}${toCleanKadJemputanPath(slug)}`;
 }
 
 export function buildShortGuestUrl(slug: string): string {
-  const cleanSlug = normalizeSlug(slug) || 'amira-hakim';
-  return `${window.location.origin}/?c=${encodeURIComponent(cleanSlug)}`;
+  return `${window.location.origin}${toCleanKadJemputanPath(slug)}`;
 }
 
 export function buildCoupleRsvpDashboardUrl(slug: string): string {
-  const cleanSlug = normalizeSlug(slug) || 'amira-hakim';
-  return `${window.location.origin}/?c=${encodeURIComponent(cleanSlug)}&rsvp=true`;
+  return `${window.location.origin}${toCleanKadJemputanPath(slug)}?rsvp=true`;
 }

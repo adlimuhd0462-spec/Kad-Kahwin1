@@ -272,17 +272,15 @@ export function AdminEditorDrawer({
       return;
     }
 
-    // Reflect updated slug in browser URL without losing ?edit
+    // Reflect clean /kad-jemputan-<slug> path in browser URL without losing ?edit
     try {
       const current = new URL(window.location.href);
-      if (current.pathname.startsWith('/kad-jemputan-')) {
-        const cleanPathSlug = targetSlug.startsWith('kad-jemputan-')
-          ? targetSlug
-          : `kad-jemputan-${targetSlug}`;
-        current.pathname = `/${cleanPathSlug}`;
-      } else {
-        current.searchParams.set('c', targetSlug);
-      }
+      const cleanPathSlug = targetSlug.startsWith('kad-jemputan-')
+        ? targetSlug
+        : `kad-jemputan-${targetSlug}`;
+      current.pathname = `/${cleanPathSlug}`;
+      current.searchParams.delete('c');
+      current.searchParams.delete('d');
       window.history.replaceState({}, '', current.toString());
     } catch {
       // Ignore history errors
@@ -1050,7 +1048,7 @@ export function AdminEditorDrawer({
               Couple URL Slug
             </label>
             <span className="text-[11px] text-stone-500">
-              /?c={cleanSlug || autoSuggestedSlug}
+              /kad-jemputan-{(cleanSlug || autoSuggestedSlug).replace(/^kad-jemputan-/, '')}
             </span>
           </div>
           <input
