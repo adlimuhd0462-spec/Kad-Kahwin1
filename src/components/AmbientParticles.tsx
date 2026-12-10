@@ -15,41 +15,46 @@ interface ParticleSpec {
   delay: string;
   drift: string;
   opacity: number;
+  blurPx?: number;
 }
 
 const GOLD_DUST_SPECS: ParticleSpec[] = [
-  { left: '6%', top: '18%', size: 3, dur: '8.5s', delay: '0s', drift: '10px', opacity: 0.45 },
-  { left: '11%', top: '42%', size: 2.5, dur: '10.2s', delay: '1.4s', drift: '-8px', opacity: 0.35 },
-  { left: '5%', top: '68%', size: 3.5, dur: '9.4s', delay: '2.8s', drift: '14px', opacity: 0.42 },
-  { left: '9%', top: '86%', size: 2.5, dur: '11s', delay: '0.6s', drift: '-10px', opacity: 0.38 },
-  { left: '92%', top: '22%', size: 3, dur: '9.1s', delay: '1.1s', drift: '-12px', opacity: 0.45 },
-  { left: '88%', top: '48%', size: 2.5, dur: '10.5s', delay: '3.2s', drift: '9px', opacity: 0.36 },
-  { left: '94%', top: '72%', size: 3.5, dur: '8.8s', delay: '2.1s', drift: '-10px', opacity: 0.44 },
-  { left: '90%', top: '90%', size: 2.5, dur: '10.8s', delay: '4.0s', drift: '8px', opacity: 0.34 },
-  { left: '24%', top: '34%', size: 2, dur: '12s', delay: '2.5s', drift: '6px', opacity: 0.24 },
-  { left: '76%', top: '60%', size: 2, dur: '11.4s', delay: '0.9s', drift: '-6px', opacity: 0.24 },
+  { left: '6%', top: '18%', size: 3, dur: '9.5s', delay: '0s', drift: '10px', opacity: 0.45 },
+  { left: '11%', top: '42%', size: 2.5, dur: '11.2s', delay: '1.4s', drift: '-8px', opacity: 0.35 },
+  { left: '5%', top: '68%', size: 3.5, dur: '10.4s', delay: '2.8s', drift: '14px', opacity: 0.42 },
+  { left: '9%', top: '86%', size: 2.5, dur: '12s', delay: '0.6s', drift: '-10px', opacity: 0.38 },
+  { left: '92%', top: '22%', size: 3, dur: '10.1s', delay: '1.1s', drift: '-12px', opacity: 0.45 },
+  { left: '88%', top: '48%', size: 2.5, dur: '11.5s', delay: '3.2s', drift: '9px', opacity: 0.36 },
+  { left: '94%', top: '72%', size: 3.5, dur: '9.8s', delay: '2.1s', drift: '-10px', opacity: 0.44 },
+  { left: '90%', top: '90%', size: 2.5, dur: '11.8s', delay: '4.0s', drift: '8px', opacity: 0.34 },
+  { left: '24%', top: '34%', size: 2, dur: '12.5s', delay: '2.5s', drift: '6px', opacity: 0.24 },
+  { left: '76%', top: '60%', size: 2, dur: '12.2s', delay: '0.9s', drift: '-6px', opacity: 0.24 },
 ];
 
 const ROSE_PETAL_SPECS: ParticleSpec[] = [
-  { left: '7%', size: 11, dur: '12.5s', delay: '0s', drift: '18px', opacity: 0.44 },
-  { left: '15%', size: 9, dur: '14.5s', delay: '3.2s', drift: '-14px', opacity: 0.36 },
-  { left: '83%', size: 10, dur: '13.2s', delay: '1.5s', drift: '-18px', opacity: 0.42 },
-  { left: '91%', size: 12, dur: '15s', delay: '4.6s', drift: '14px', opacity: 0.4 },
-  { left: '10%', size: 9, dur: '13.8s', delay: '6.8s', drift: '12px', opacity: 0.35 },
-  { left: '88%', size: 10, dur: '12.9s', delay: '8.1s', drift: '-15px', opacity: 0.38 },
-  { left: '28%', size: 8, dur: '16s', delay: '2.3s', drift: '10px', opacity: 0.25 },
-  { left: '72%', size: 8, dur: '15.5s', delay: '5.5s', drift: '-10px', opacity: 0.25 },
+  { left: '7%', size: 11, dur: '13.5s', delay: '0s', drift: '18px', opacity: 0.44 },
+  { left: '15%', size: 9, dur: '15.5s', delay: '3.2s', drift: '-14px', opacity: 0.36 },
+  { left: '83%', size: 10, dur: '14.2s', delay: '1.5s', drift: '-18px', opacity: 0.42 },
+  { left: '91%', size: 12, dur: '16s', delay: '4.6s', drift: '14px', opacity: 0.4 },
+  { left: '10%', size: 9, dur: '14.8s', delay: '6.8s', drift: '12px', opacity: 0.35 },
+  { left: '88%', size: 10, dur: '13.9s', delay: '8.1s', drift: '-15px', opacity: 0.38 },
+  { left: '28%', size: 8, dur: '17s', delay: '2.3s', drift: '10px', opacity: 0.25 },
+  { left: '72%', size: 8, dur: '16.5s', delay: '5.5s', drift: '-10px', opacity: 0.25 },
 ];
 
-const FIREFLY_SPECS: ParticleSpec[] = [
-  { left: '6%', top: '16%', size: 14, dur: '6.2s', delay: '0s', drift: '8px', opacity: 0.45 },
-  { left: '11%', top: '38%', size: 18, dur: '7.4s', delay: '1.8s', drift: '-10px', opacity: 0.36 },
-  { left: '7%', top: '62%', size: 12, dur: '5.8s', delay: '0.9s', drift: '9px', opacity: 0.42 },
-  { left: '10%', top: '84%', size: 16, dur: '7.1s', delay: '2.7s', drift: '-8px', opacity: 0.38 },
-  { left: '92%', top: '20%', size: 16, dur: '6.8s', delay: '1.2s', drift: '-9px', opacity: 0.44 },
-  { left: '89%', top: '46%', size: 12, dur: '5.9s', delay: '3.1s', drift: '10px', opacity: 0.38 },
-  { left: '93%', top: '70%', size: 18, dur: '7.6s', delay: '0.5s', drift: '-7px', opacity: 0.4 },
-  { left: '88%', top: '88%', size: 14, dur: '6.4s', delay: '2.2s', drift: '8px', opacity: 0.34 },
+const SNOWFLAKE_SPECS: ParticleSpec[] = [
+  { left: '6%', size: 9, dur: '14s', delay: '0s', drift: '18px', opacity: 0.72, blurPx: 0.6 },
+  { left: '14%', size: 5, dur: '17.5s', delay: '2.1s', drift: '-14px', opacity: 0.6, blurPx: 0.3 },
+  { left: '22%', size: 11, dur: '15.2s', delay: '5.4s', drift: '20px', opacity: 0.52, blurPx: 1.4 },
+  { left: '34%', size: 4, dur: '18.5s', delay: '1.3s', drift: '-11px', opacity: 0.55, blurPx: 0.2 },
+  { left: '48%', size: 7, dur: '16.2s', delay: '7.6s', drift: '15px', opacity: 0.48, blurPx: 0.8 },
+  { left: '62%', size: 5, dur: '17s', delay: '3.8s', drift: '-16px', opacity: 0.52, blurPx: 0.3 },
+  { left: '74%', size: 10, dur: '14.8s', delay: '6.2s', drift: '19px', opacity: 0.58, blurPx: 1.2 },
+  { left: '84%', size: 6, dur: '16.8s', delay: '0.7s', drift: '-15px', opacity: 0.65, blurPx: 0.5 },
+  { left: '91%', size: 8, dur: '15.4s', delay: '4.3s', drift: '17px', opacity: 0.7, blurPx: 0.8 },
+  { left: '95%', size: 4.5, dur: '18.2s', delay: '8.9s', drift: '-12px', opacity: 0.58, blurPx: 0.3 },
+  { left: '11%', size: 7, dur: '16s', delay: '9.5s', drift: '14px', opacity: 0.62, blurPx: 0.6 },
+  { left: '87%', size: 11, dur: '13.8s', delay: '10.6s', drift: '-18px', opacity: 0.5, blurPx: 1.3 },
 ];
 
 export function AmbientParticles({
@@ -119,18 +124,20 @@ export function AmbientParticles({
           ))
         : null}
 
-      {effect === 'fireflies-bokeh'
-        ? FIREFLY_SPECS.map((p, idx) => (
+      {effect === 'soft-snowfall'
+        ? SNOWFLAKE_SPECS.map((p, idx) => (
             <span
-              key={`firefly-${idx}`}
-              className="animate-ambient-firefly absolute rounded-full"
+              key={`snow-${idx}`}
+              className="animate-ambient-snow absolute -top-6 rounded-full"
               style={
                 {
                   left: p.left,
-                  top: p.top,
                   width: `${p.size}px`,
                   height: `${p.size}px`,
-                  background: `radial-gradient(circle, ${theme.goldFoil} 0%, rgba(255,255,255,0) 72%)`,
+                  background:
+                    'radial-gradient(circle, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.62) 45%, rgba(255,255,255,0) 76%)',
+                  boxShadow: '0 0 6px rgba(255, 255, 255, 0.55)',
+                  filter: p.blurPx ? `blur(${p.blurPx}px)` : undefined,
                   '--dur': p.dur,
                   '--delay': p.delay,
                   '--drift-x': p.drift,

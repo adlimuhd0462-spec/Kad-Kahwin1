@@ -97,10 +97,13 @@ export function CoupleAndParents({ data, theme }: CoupleAndParentsProps) {
         animate={reveal.visible}
         transition={{
           delay: fastMode ? 0.2 : 0.5,
-          duration: fastMode ? 0.45 : 1.25,
+          duration: fastMode ? 0.65 : 1.3,
           ease: EASE_EDITORIAL,
         }}
         className="mt-9 space-y-3"
+        style={{
+          filter: 'drop-shadow(0 1px 1px rgba(36, 31, 28, 0.06))',
+        }}
       >
         <div>
           <h1

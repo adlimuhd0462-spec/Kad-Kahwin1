@@ -81,15 +81,26 @@
   }
 }
 
-@keyframes ambientFirefly {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(0.85);
-    opacity: 0.08;
+@keyframes ambientSnowfall {
+  0% {
+    transform: translate3d(0, -24px, 0);
+    opacity: 0;
   }
-  45% {
-    transform: translate3d(var(--drift-x, 10px), -16px, 0) scale(1.15);
-    opacity: var(--particle-opacity, 0.45);
+  12% {
+    opacity: var(--particle-opacity, 0.72);
+  }
+  30% {
+    transform: translate3d(var(--drift-x, 16px), 28vh, 0);
+  }
+  60% {
+    transform: translate3d(calc(var(--drift-x, 16px) * -0.75), 62vh, 0);
+  }
+  88% {
+    opacity: var(--particle-opacity, 0.65);
+  }
+  100% {
+    transform: translate3d(calc(var(--drift-x, 16px) * 0.45), 104vh, 0);
+    opacity: 0;
   }
 }
 
@@ -113,9 +124,10 @@
   animation-delay: var(--delay, 0s);
 }
 
-.animate-ambient-firefly {
-  animation: ambientFirefly var(--dur, 6.5s) ease-in-out infinite;
+.animate-ambient-snow {
+  animation: ambientSnowfall var(--dur, 15s) linear infinite;
   animation-delay: var(--delay, 0s);
+  will-change: transform, opacity;
 }
 
 .animate-botanical-sway {

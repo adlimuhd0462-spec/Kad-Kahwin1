@@ -169,7 +169,11 @@ export function RsvpAndWishes({
         <div
           role="status"
           aria-live="polite"
-          className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950 shadow-2xs"
+          className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950"
+          style={{
+            boxShadow:
+              '0 14px 30px -12px rgba(6, 78, 59, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.75)',
+          }}
         >
           <div className="flex items-start gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
@@ -225,6 +229,8 @@ export function RsvpAndWishes({
           style={{
             backgroundColor: theme.elevatedBg,
             borderColor: theme.hairline,
+            boxShadow:
+              '0 14px 30px -12px rgba(28, 22, 18, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
           }}
           noValidate
         >
@@ -415,6 +421,8 @@ export function RsvpAndWishes({
               backgroundColor: theme.accent,
               color: theme.accentInk,
               outlineColor: theme.accent,
+              boxShadow:
+                '0 8px 18px -6px rgba(28, 22, 18, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.25)',
             }}
           >
             {isSubmitting ? (
@@ -446,6 +454,8 @@ export function RsvpAndWishes({
           style={{
             backgroundColor: theme.elevatedBg,
             borderColor: theme.hairline,
+            boxShadow:
+              '0 12px 26px -12px rgba(28, 22, 18, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6)',
           }}
         >
           {safeWishes.length === 0 ? (

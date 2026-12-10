@@ -601,18 +601,27 @@ export function AdminEditorDrawer({
               </div>
             ) : null}
 
-            {/* Paper & Background Texture Library */}
+            {/* Paper & Background Texture Library (Applies to both Cover & Inner Pages) */}
             <div>
-              <span className={labelClass}>Paper &amp; Background Texture</span>
+              <span className={labelClass}>Paper &amp; Background Color (Cover &amp; Inner)</span>
+              <p className="mt-0.5 text-[11px] text-stone-500">
+                Updates both the cover and second invitation page immediately
+              </p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {(Object.keys(COVER_BACKGROUND_PRESETS) as CoverBackgroundId[]).map((id) => {
                   const bgPreset = COVER_BACKGROUND_PRESETS[id];
-                  const selected = data.coverBackground === id;
+                  const selected = !data.customBgColor && data.coverBackground === id;
                   return (
                     <button
                       key={id}
                       type="button"
-                      onClick={() => updateField('coverBackground', id)}
+                      onClick={() =>
+                        onChange({
+                          ...data,
+                          coverBackground: id,
+                          customBgColor: '',
+                        })
+                      }
                       className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-all ${
                         selected
                           ? 'border-stone-900 bg-white ring-1 ring-stone-900'
@@ -632,6 +641,66 @@ export function AdminEditorDrawer({
                       <span className="truncate text-xs font-medium text-stone-900">
                         {bgPreset.name}
                       </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Custom Background Color Swatch Picker */}
+              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2">
+                <label htmlFor="ed-custom-bg-color" className="text-xs font-medium text-stone-700">
+                  Custom Background Color
+                </label>
+                <div className="flex items-center gap-2">
+                  {data.customBgColor ? (
+                    <button
+                      type="button"
+                      onClick={() => updateField('customBgColor', '')}
+                      className="text-[11px] font-medium text-stone-500 hover:text-stone-900 hover:underline"
+                    >
+                      Reset
+                    </button>
+                  ) : null}
+                  <input
+                    id="ed-custom-bg-color"
+                    type="color"
+                    value={
+                      data.customBgColor && /^#[0-9a-fA-F]{6}$/.test(data.customBgColor)
+                        ? data.customBgColor
+                        : COVER_BACKGROUND_PRESETS[data.coverBackground]?.bg ?? '#FAF7F2'
+                    }
+                    onChange={(e) => updateField('customBgColor', e.target.value)}
+                    aria-label="Choose custom background color for cover and inner invitation"
+                    className="h-7 w-10 cursor-pointer rounded border border-stone-200 bg-transparent p-0.5"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Theme Accent Color Preset */}
+            <div>
+              <span className={labelClass}>Theme Accent Color</span>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {(Object.keys(THEME_PRESETS) as ThemePresetId[]).map((id) => {
+                  const preset = THEME_PRESETS[id];
+                  const selected = data.theme === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => updateField('theme', id)}
+                      className={`flex min-h-[42px] items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-all ${
+                        selected
+                          ? 'border-stone-900 bg-white ring-1 ring-stone-900'
+                          : 'border-stone-200 bg-white/80 hover:bg-white'
+                      }`}
+                    >
+                      <span
+                        className="h-4 w-4 shrink-0 rounded-full border border-black/10"
+                        style={{ backgroundColor: preset.swatch }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{preset.name}</span>
                     </button>
                   );
                 })}
@@ -739,7 +808,11 @@ export function AdminEditorDrawer({
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {AMBIENT_PARTICLE_PRESETS.map((preset) => {
-                  const selected = (data.ambientParticle ?? 'gold-dust') === preset.id;
+                  const normalizedParticle =
+                    (data.ambientParticle as string) === 'fireflies-bokeh'
+                      ? 'soft-snowfall'
+                      : (data.ambientParticle ?? 'gold-dust');
+                  const selected = normalizedParticle === preset.id;
                   return (
                     <button
                       key={preset.id}
@@ -791,7 +864,11 @@ export function AdminEditorDrawer({
 
               <div className="grid grid-cols-2 gap-2">
                 {MUSIC_TRACK_PRESETS.map((preset) => {
-                  const selected = (data.musicTrack ?? 'piano-romance') === preset.id;
+                  const normalizedMusic =
+                    data.musicTrack === 'malay-gambus'
+                      ? 'warm-cello'
+                      : (data.musicTrack ?? 'piano-romance');
+                  const selected = normalizedMusic === preset.id;
                   return (
                     <button
                       key={preset.id}

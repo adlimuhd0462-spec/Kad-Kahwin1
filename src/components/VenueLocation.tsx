@@ -60,6 +60,8 @@ export function VenueLocation({ data, theme }: VenueLocationProps) {
         style={{
           borderColor: theme.hairline,
           backgroundColor: theme.surfaceBg,
+          boxShadow:
+            '0 14px 30px -12px rgba(28, 22, 18, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.45)',
         }}
       >
         {validEmbed ? (
@@ -98,6 +100,8 @@ export function VenueLocation({ data, theme }: VenueLocationProps) {
             backgroundColor: theme.elevatedBg,
             color: theme.inkPrimary,
             outlineColor: theme.accent,
+            boxShadow:
+              '0 6px 14px -8px rgba(28, 22, 18, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.55)',
           }}
         >
           <MapPin className="h-4 w-4 shrink-0" style={{ color: theme.accent }} />
@@ -118,6 +122,8 @@ export function VenueLocation({ data, theme }: VenueLocationProps) {
             backgroundColor: theme.elevatedBg,
             color: theme.inkPrimary,
             outlineColor: theme.accent,
+            boxShadow:
+              '0 6px 14px -8px rgba(28, 22, 18, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.55)',
           }}
         >
           <Navigation className="h-4 w-4 shrink-0" style={{ color: theme.accent }} />

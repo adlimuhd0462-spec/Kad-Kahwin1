@@ -7,6 +7,7 @@ import {
   MusicTrackId,
   ThemePresetId,
   WaxSealColorId,
+  WeddingData,
 } from '../types/wedding';
 
 export interface ThemePalette {
@@ -347,9 +348,9 @@ export const AMBIENT_PARTICLE_PRESETS: PresetOption<AmbientParticleId>[] = [
     description: 'Slow translucent sakura & rose petals',
   },
   {
-    id: 'fireflies-bokeh',
-    name: 'Fireflies & Bokeh',
-    description: 'Soft glowing light orbs pulsing',
+    id: 'soft-snowfall',
+    name: 'Soft Snowfall',
+    description: 'Delicate glowing snow & gentle wind sway',
   },
   {
     id: 'none',
@@ -361,18 +362,18 @@ export const AMBIENT_PARTICLE_PRESETS: PresetOption<AmbientParticleId>[] = [
 export const MUSIC_TRACK_PRESETS: PresetOption<MusicTrackId>[] = [
   {
     id: 'piano-romance',
-    name: 'Piano Romance',
+    name: 'Romantic Piano',
     description: 'Warm felt piano wedding arpeggios',
   },
   {
     id: 'acoustic-guitar',
-    name: 'Acoustic Guitar Serenade',
-    description: 'Gentle plucked nylon waltz melody',
+    name: 'Soft Acoustic Guitar & Harp',
+    description: 'Gentle plucked strings with warm reverb',
   },
   {
-    id: 'malay-gambus',
-    name: 'Malay Gambus Instrumental',
-    description: 'Soft traditional acoustic strings',
+    id: 'warm-cello',
+    name: 'Warm Cello & Music Box',
+    description: 'Slow emotional strings & crystal chimes',
   },
   {
     id: 'custom-url',
@@ -381,32 +382,128 @@ export const MUSIC_TRACK_PRESETS: PresetOption<MusicTrackId>[] = [
   },
 ];
 
+function parseHexRgb(hex: string): { r: number; g: number; b: number } | null {
+  const clean = hex.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  };
+}
+
+function mixHex(hexA: string, hexB: string, ratioB: number): string {
+  const a = parseHexRgb(hexA);
+  const b = parseHexRgb(hexB);
+  if (!a || !b) return hexA;
+  const r = Math.round(a.r * (1 - ratioB) + b.r * ratioB);
+  const g = Math.round(a.g * (1 - ratioB) + b.g * ratioB);
+  const bl = Math.round(a.b * (1 - ratioB) + b.b * ratioB);
+  return `#${[r, g, bl].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function isDarkHex(hex: string): boolean {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return false;
+  const luminance = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+  return luminance < 0.5;
+}
+
+export function resolveEffectiveCoverBg(data: WeddingData): CoverBackgroundPalette {
+  const baseCover =
+    COVER_BACKGROUND_PRESETS[data.coverBackground] ??
+    COVER_BACKGROUND_PRESETS['cotton-paper'];
+  const customHex = (data.customBgColor ?? '').trim();
+  const rgb = parseHexRgb(customHex);
+  if (!rgb) return baseCover;
+
+  const dark = isDarkHex(customHex);
+  const theme = THEME_PRESETS[data.theme] ?? THEME_PRESETS.champagne;
+  return {
+    ...baseCover,
+    bg: customHex,
+    safeZoneBg: dark
+      ? `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.90)`
+      : `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.94)`,
+    textPrimary: dark ? '#F7F3EA' : '#241F1C',
+    textMuted: dark ? '#C7C1B5' : '#665B52',
+    goldAccent: dark ? '#DFC07C' : theme.goldFoil,
+    borderColor: dark ? mixHex(customHex, '#FFFFFF', 0.18) : mixHex(customHex, '#241F1C', 0.16),
+    buttonBg: dark ? '#D4B26A' : theme.accent,
+    buttonInk: dark ? '#15201B' : '#FFFFFF',
+    isDark: dark,
+  };
+}
+
+/**
+ * Unifies the Admin Editor's Theme Color, Paper & Background Texture, and optional Custom Background Color
+ * so that changing any background/theme control updates BOTH the cover and the entire second page immediately.
+ */
+export function resolveEffectiveTheme(data: WeddingData): ThemePalette {
+  const baseTheme = THEME_PRESETS[data.theme] ?? THEME_PRESETS.champagne;
+  const coverBg = resolveEffectiveCoverBg(data);
+  const customHex = (data.customBgColor ?? '').trim();
+
+  // If user chose default warm cotton & no custom color, preserve the exact curated theme surfaces
+  if (!customHex && data.coverBackground === 'cotton-paper') {
+    return baseTheme;
+  }
+
+  if (coverBg.isDark) {
+    return {
+      ...baseTheme,
+      outerBackdrop: mixHex(coverBg.bg, '#000000', 0.32),
+      canvasBg: coverBg.bg,
+      surfaceBg: mixHex(coverBg.bg, '#FFFFFF', 0.055),
+      elevatedBg: mixHex(coverBg.bg, '#FFFFFF', 0.1),
+      inkPrimary: '#F7F3EA',
+      inkMuted: '#C7C1B5',
+      accent: '#DFC07C',
+      accentHover: '#C9A861',
+      accentSoft: 'rgba(223, 192, 124, 0.14)',
+      accentInk: '#15201B',
+      hairline: mixHex(coverBg.bg, '#FFFFFF', 0.18),
+      goldFoil: '#DFC07C',
+    };
+  }
+
+  return {
+    ...baseTheme,
+    canvasBg: coverBg.bg,
+    surfaceBg: mixHex(coverBg.bg, baseTheme.accent, 0.065),
+    elevatedBg: '#FFFFFF',
+    inkPrimary: coverBg.textPrimary,
+    inkMuted: coverBg.textMuted,
+    hairline: mixHex(coverBg.bg, '#241F1C', 0.14),
+  };
+}
+
 export function getSectionMotionConfig(style: AnimationStyleId = 'envelope-unfold') {
   switch (style) {
     case 'royal-doors':
       return {
-        initial: { opacity: 0, y: 14, scale: 0.985 },
+        initial: { opacity: 0, y: 16, scale: 0.985 },
         visible: { opacity: 1, y: 0, scale: 1 },
-        transition: { duration: 0.9, ease: [0.22, 1, 0.36, 1] as const },
+        transition: { duration: 1.25, ease: [0.22, 1, 0.36, 1] as const },
       };
     case 'botanical-breeze':
       return {
-        initial: { opacity: 0, y: 14, scale: 0.965 },
+        initial: { opacity: 0, y: 16, scale: 0.97 },
         visible: { opacity: 1, y: 0, scale: 1 },
-        transition: { duration: 1.05, ease: [0.16, 1, 0.3, 1] as const },
+        transition: { duration: 1.35, ease: [0.22, 1, 0.36, 1] as const },
       };
     case 'editorial-slide':
       return {
         initial: { opacity: 0, y: 24, scale: 1 },
         visible: { opacity: 1, y: 0, scale: 1 },
-        transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] as const },
+        transition: { duration: 0.95, ease: [0.22, 1, 0.36, 1] as const },
       };
     case 'envelope-unfold':
     default:
       return {
         initial: { opacity: 0, y: 18, scale: 1 },
         visible: { opacity: 1, y: 0, scale: 1 },
-        transition: { duration: 1.0, ease: [0.16, 1, 0.3, 1] as const },
+        transition: { duration: 1.25, ease: [0.22, 1, 0.36, 1] as const },
       };
   }
 }

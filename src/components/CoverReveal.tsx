@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import { MouseEvent as ReactMouseEvent, useEffect, useState } from 'react';
+import { motion, useMotionValue, useSpring } from 'motion/react';
 import { Volume2, VolumeX } from 'lucide-react';
 import {
-  COVER_BACKGROUND_PRESETS,
+  resolveEffectiveCoverBg,
   ThemePalette,
 } from '../data/themes';
 import { WeddingData } from '../types/wedding';
@@ -84,13 +84,30 @@ export function CoverReveal({
 }: CoverRevealProps) {
   const [customImgError, setCustomImgError] = useState(false);
 
+  // Subtle GPU-accelerated 3D tilt micro-interaction for cover crest & seal
+  const rawTiltX = useMotionValue(0);
+  const rawTiltY = useMotionValue(0);
+  const tiltX = useSpring(rawTiltX, { stiffness: 120, damping: 20 });
+  const tiltY = useSpring(rawTiltY, { stiffness: 120, damping: 20 });
+
+  const handlePointerMove = (e: ReactMouseEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    rawTiltY.set(nx * 6);
+    rawTiltX.set(-ny * 6);
+  };
+
+  const handlePointerLeave = () => {
+    rawTiltX.set(0);
+    rawTiltY.set(0);
+  };
+
   useEffect(() => {
     setCustomImgError(false);
   }, [data.customCoverImage]);
 
-  const coverBg =
-    COVER_BACKGROUND_PRESETS[data.coverBackground] ??
-    COVER_BACKGROUND_PRESETS['cotton-paper'];
+  const coverBg = resolveEffectiveCoverBg(data);
 
   const autoMonogramLeft = getInitial(data.brideNickname || data.brideFullName, 'A');
   const autoMonogramRight = getInitial(data.groomNickname || data.groomFullName, 'H');
@@ -135,21 +152,23 @@ export function CoverReveal({
   const outerGold = hasValidCustomImage ? '#E2C585' : coverBg.goldAccent;
   const outerBorder = hasValidCustomImage ? 'rgba(255, 255, 255, 0.35)' : coverBg.borderColor;
 
+  const EASE_LUXURY = [0.22, 1, 0.36, 1] as const;
+
   const exitVariant =
     data.animationStyle === 'royal-doors'
       ? { opacity: 0 }
       : data.animationStyle === 'botanical-breeze'
         ? { opacity: 0, scale: 1.04 }
         : data.animationStyle === 'editorial-slide'
-          ? { opacity: 0, y: -38 }
-          : { opacity: 0, y: -26, scale: 0.985 };
+          ? { opacity: 0, y: -36 }
+          : { opacity: 0, y: -28, scale: 0.97, rotateX: -6 };
 
   const exitDuration =
     data.animationStyle === 'royal-doors'
-      ? 0.05
+      ? 0.01
       : data.animationStyle === 'editorial-slide'
-        ? 0.34
-        : 0.55;
+        ? 1.15
+        : 1.35;
 
   return (
     <motion.section
@@ -157,13 +176,18 @@ export function CoverReveal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={exitVariant}
-      transition={{ duration: exitDuration, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: exitDuration, ease: EASE_LUXURY }}
+      onMouseMove={handlePointerMove}
+      onMouseLeave={handlePointerLeave}
       className={`relative flex min-h-[100dvh] flex-col justify-between overflow-hidden px-5 py-6 sm:min-h-[840px] ${
         coverBg.hasGrain && !hasValidCustomImage ? 'paper-grain' : ''
       }`}
       style={{
         backgroundColor: coverBg.bg,
         color: outerTextPrimary,
+        perspective: '1200px',
+        willChange: 'transform, opacity',
+        transformOrigin: 'center top',
       }}
       aria-label="Wedding Invitation Cover"
     >
@@ -245,8 +269,16 @@ export function CoverReveal({
         </button>
       </div>
 
-      {/* Center Envelope Focal Composition */}
-      <div className="relative z-20 my-auto flex flex-col items-center px-3 py-4 text-center">
+      {/* Center Envelope Focal Composition with Subtle 3D Tilt */}
+      <motion.div
+        style={{
+          rotateX: tiltX,
+          rotateY: tiltY,
+          transformStyle: 'preserve-3d',
+          willChange: 'transform',
+        }}
+        className="relative z-20 my-auto flex flex-col items-center px-3 py-4 text-center"
+      >
         {/* 1. Botanical Floral Arch Preset */}
         {data.coverFrame === 'botanical-arch' ? (
           <div
@@ -270,14 +302,16 @@ export function CoverReveal({
             {/* Safe-Zone Inner Arch Card behind monogram/names/date so text never collides with floral wreath */}
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center pt-10 pb-8">
               <motion.div
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.15, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                className="pointer-events-auto flex w-[58%] max-w-[205px] flex-col items-center rounded-t-[110px] rounded-b-2xl px-5 py-7 shadow-[0_0_24px_rgba(250,247,242,0.95)]"
+                transition={{ delay: 0.25, duration: 1.35, ease: EASE_LUXURY }}
+                className="pointer-events-auto flex w-[58%] max-w-[205px] flex-col items-center rounded-t-[110px] rounded-b-2xl px-5 py-7"
                 style={{
                   backgroundColor: botanicalNeedsIvoryBacking
                     ? 'rgba(250, 247, 242, 0.96)'
                     : coverBg.safeZoneBg,
+                  boxShadow:
+                    '0 14px 32px -10px rgba(36, 31, 28, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.8)',
                 }}
               >
                 <CoverCenterTypography
@@ -299,13 +333,15 @@ export function CoverReveal({
         {/* 2. Minimalist Gold Line Arch Preset */}
         {data.coverFrame === 'gold-line-arch' ? (
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.15, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ delay: 0.25, duration: 1.35, ease: EASE_LUXURY }}
             className="relative flex w-full max-w-[300px] flex-col items-center justify-center rounded-t-[160px] rounded-b-xl border px-8 pt-14 pb-12"
             style={{
               borderColor: outerGold,
               backgroundColor: coverBg.safeZoneBg,
+              boxShadow:
+                '0 18px 38px -14px rgba(36, 31, 28, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
             }}
           >
             {/* Inner fine hairline arch */}
@@ -340,9 +376,9 @@ export function CoverReveal({
         {/* 3. Modern Editorial Typography Preset */}
         {data.coverFrame === 'editorial-typo' ? (
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.15, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ delay: 0.25, duration: 1.35, ease: EASE_LUXURY }}
             className="flex w-full max-w-[320px] flex-col items-center px-6 py-10"
           >
             <div
@@ -373,13 +409,15 @@ export function CoverReveal({
         {/* 4. Islamic / Songket Geometric Corner Preset */}
         {data.coverFrame === 'songket-corner' ? (
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.15, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ delay: 0.25, duration: 1.35, ease: EASE_LUXURY }}
             className="relative flex w-full max-w-[290px] flex-col items-center justify-center rounded-xl border px-7 py-11"
             style={{
               borderColor: outerBorder,
               backgroundColor: coverBg.safeZoneBg,
+              boxShadow:
+                '0 18px 38px -14px rgba(36, 31, 28, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
             }}
           >
             <CoverCenterTypography
@@ -399,15 +437,17 @@ export function CoverReveal({
         {/* 5. Custom Cover Image Preset */}
         {data.coverFrame === 'custom-image' ? (
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.15, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            className="flex w-full max-w-[300px] flex-col items-center rounded-t-[140px] rounded-b-2xl border px-7 py-10 shadow-lg backdrop-blur-sm"
+            transition={{ delay: 0.25, duration: 1.35, ease: EASE_LUXURY }}
+            className="flex w-full max-w-[300px] flex-col items-center rounded-t-[140px] rounded-b-2xl border px-7 py-10 backdrop-blur-sm"
             style={{
               borderColor: hasValidCustomImage ? 'rgba(255,255,255,0.55)' : outerGold,
               backgroundColor: hasValidCustomImage
                 ? 'rgba(250, 247, 242, 0.92)'
                 : coverBg.safeZoneBg,
+              boxShadow:
+                '0 18px 38px -14px rgba(36, 31, 28, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.72)',
             }}
           >
             <CoverCenterTypography
@@ -426,9 +466,9 @@ export function CoverReveal({
 
         {/* Handcrafted Wax Seal Accent (tappable to unseal & open invitation) */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.92 }}
+          initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.25, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ delay: 0.4, duration: 1.25, ease: EASE_LUXURY }}
           className={`${data.coverFrame === 'botanical-arch' ? '-mt-4' : 'mt-5'} mb-3 flex flex-col items-center`}
         >
           <button
@@ -436,7 +476,10 @@ export function CoverReveal({
             onClick={() => onOpen(true)}
             aria-label="Tap wax seal to open invitation"
             className="rounded-full p-1 transition-transform hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
-            style={{ outlineColor: outerGold }}
+            style={{
+              outlineColor: outerGold,
+              filter: 'drop-shadow(0 8px 14px rgba(36, 31, 28, 0.24))',
+            }}
           >
             <WaxSealEmblem colorId={data.waxSealColor} size={64} />
           </button>
@@ -448,7 +491,7 @@ export function CoverReveal({
         >
           {venueTeaser}
         </p>
-      </div>
+      </motion.div>
 
       {/* Bottom Envelope Action Zone */}
       <div className="relative z-20 flex flex-col items-center gap-2 px-4 pb-3">
@@ -460,6 +503,8 @@ export function CoverReveal({
             backgroundColor: coverBg.buttonBg,
             color: coverBg.buttonInk,
             outlineColor: outerGold,
+            boxShadow:
+              '0 10px 24px -8px rgba(28, 22, 18, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
           }}
         >
           Open Invitation

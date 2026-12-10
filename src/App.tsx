@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Disc3, VolumeX } from 'lucide-react';
-import { THEME_PRESETS } from './data/themes';
+import { resolveEffectiveTheme } from './data/themes';
 import {
   DEFAULT_WEDDING_DATA,
   INITIAL_WISHES,
@@ -168,7 +168,11 @@ export default function App() {
   const tapTimestampsRef = useRef<number[]>([]);
 
   const resolvedData = weddingData ?? DEFAULT_WEDDING_DATA;
-  const theme = THEME_PRESETS[resolvedData.theme] ?? THEME_PRESETS.champagne;
+  const theme = resolveEffectiveTheme(resolvedData);
+  const safeAmbientParticle =
+    (resolvedData.ambientParticle as string) === 'fireflies-bokeh'
+      ? 'soft-snowfall'
+      : resolvedData.ambientParticle;
 
   useEffect(() => {
     if (isLoadingInvite || !weddingData) {
@@ -448,14 +452,16 @@ export default function App() {
         className="min-h-[100dvh] w-full transition-colors duration-300 lg:flex lg:justify-center"
         style={{ backgroundColor: isLoadingInvite ? '#1F1B18' : theme.outerBackdrop }}
       >
-        {/* Centered Mobile Frame (max-width 480px) */}
+        {/* Centered Mobile Frame (max-width 480px) with 3D Tactile Card Depth */}
         <main
-          className={`paper-grain relative mx-auto min-h-[100dvh] w-full max-w-[480px] overflow-x-hidden shadow-2xl transition-all duration-300 ${
+          className={`paper-grain relative mx-auto min-h-[100dvh] w-full max-w-[480px] overflow-x-hidden transition-all duration-500 ${
             isEditorOpen ? 'lg:mr-[420px] lg:ml-auto' : ''
           }`}
           style={{
             backgroundColor: isLoadingInvite ? '#FAF7F2' : theme.canvasBg,
             color: isLoadingInvite ? '#241F1C' : theme.inkPrimary,
+            boxShadow:
+              '0 28px 64px -16px rgba(0, 0, 0, 0.45), 0 12px 28px -8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.45)',
           }}
         >
           {isLoadingInvite || !weddingData ? (
@@ -486,7 +492,7 @@ export default function App() {
               </div>
             ) : null}
 
-            <AnimatePresence mode="wait">
+            <AnimatePresence mode={resolvedData.animationStyle === 'royal-doors' ? 'sync' : 'wait'}>
               {!isOpened ? (
                 <CoverReveal
                   key="cover"
@@ -503,21 +509,26 @@ export default function App() {
                     weddingData.animationStyle === 'royal-doors'
                       ? { opacity: 1, y: 0 }
                       : weddingData.animationStyle === 'botanical-breeze'
-                        ? { opacity: 0, scale: 0.97 }
+                        ? { opacity: 0, scale: 0.975 }
                         : weddingData.animationStyle === 'editorial-slide'
-                          ? { opacity: 0, y: 26 }
-                          : { opacity: 0, y: 16 }
+                          ? { opacity: 0, y: 24 }
+                          : { opacity: 0, y: 18 }
                   }
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{
                     duration:
                       weddingData.animationStyle === 'royal-doors'
-                        ? 0.2
+                        ? 0.25
                         : weddingData.animationStyle === 'editorial-slide'
-                          ? 0.45
-                          : 0.85,
-                    ease: [0.16, 1, 0.3, 1],
+                          ? 0.95
+                          : 1.35,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  style={{
+                    backgroundColor: theme.canvasBg,
+                    color: theme.inkPrimary,
+                    willChange: 'transform, opacity',
                   }}
                   className="relative"
                 >
@@ -529,7 +540,7 @@ export default function App() {
                   />
 
                   {/* Subtle Non-Blocking Ambient Particle Effect */}
-                  <AmbientParticles effect={weddingData.ambientParticle} theme={theme} />
+                  <AmbientParticles effect={safeAmbientParticle} theme={theme} />
 
                   {/* Invitation Sections */}
                   <div className="relative z-0">
@@ -576,14 +587,14 @@ export default function App() {
                       onClick={handleToggleMusic}
                       aria-label={musicPlaying ? 'Pause background music' : 'Play background music'}
                       aria-pressed={musicPlaying}
-                      className="pointer-events-auto relative inline-flex h-[46px] w-[46px] items-center justify-center rounded-full border shadow-md backdrop-blur-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="pointer-events-auto relative inline-flex h-[46px] w-[46px] items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
                       style={{
                         borderColor: musicPlaying ? theme.goldFoil : theme.hairline,
-                        backgroundColor: musicPlaying
-                          ? 'rgba(255, 255, 255, 0.94)'
-                          : 'rgba(255, 255, 255, 0.88)',
+                        backgroundColor: 'rgba(255, 255, 255, 0.92)',
                         color: musicPlaying ? theme.accent : theme.inkMuted,
                         outlineColor: theme.accent,
+                        boxShadow:
+                          '0 8px 20px -6px rgba(28, 22, 18, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.85)',
                       }}
                     >
                       {musicPlaying ? (

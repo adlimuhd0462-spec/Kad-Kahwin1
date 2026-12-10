@@ -37,12 +37,13 @@ export type AnimationStyleId =
 export type AmbientParticleId =
   | 'gold-dust'
   | 'rose-petals'
-  | 'fireflies-bokeh'
+  | 'soft-snowfall'
   | 'none';
 
 export type MusicTrackId =
   | 'piano-romance'
   | 'acoustic-guitar'
+  | 'warm-cello'
   | 'malay-gambus'
   | 'custom-url';
 
@@ -74,6 +75,7 @@ export interface WeddingData {
   // Cover & Background Library customization
   coverFrame: CoverFrameId;
   coverBackground: CoverBackgroundId;
+  customBgColor?: string;
   customCoverImage: string;
   waxSealColor: WaxSealColorId;
   coverSubtitle: string;
@@ -140,6 +142,7 @@ export const DEFAULT_WEDDING_DATA: WeddingData = {
   theme: 'champagne',
   coverFrame: 'botanical-arch',
   coverBackground: 'cotton-paper',
+  customBgColor: '',
   customCoverImage: '',
   waxSealColor: 'antique-gold',
   coverSubtitle: 'Walimatulurus',
