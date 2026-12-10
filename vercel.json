@@ -1,7 +1,39 @@
 {
+  "functions": {
+    "api/preview.js": {
+      "includeFiles": "dist/index.html"
+    }
+  },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/kad-jemputan-:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|TelegramBot|facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|LinkedInBot|Applebot|Pinterest).*"
+        }
+      ],
+      "destination": "/api/preview?slug=:slug"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "c",
+          "value": "(?<slug>.+)"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|TelegramBot|facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|LinkedInBot|Applebot|Pinterest).*"
+        }
+      ],
+      "destination": "/api/preview?slug=:slug"
+    },
+    {
+      "source": "/((?!api/|assets/|src/).*)",
       "destination": "/index.html"
     }
   ]

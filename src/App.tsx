@@ -59,7 +59,7 @@ function formatMetaWeddingDescription(dateStr?: string, venueName?: string): str
   if (dateStr) {
     const parsed = new Date(`${dateStr}T00:00:00`);
     if (!Number.isNaN(parsed.getTime())) {
-      formattedDate = parsed.toLocaleDateString('en-GB', {
+      formattedDate = parsed.toLocaleDateString('ms-MY', {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
@@ -67,8 +67,16 @@ function formatMetaWeddingDescription(dateStr?: string, venueName?: string): str
     }
   }
   const cleanVenue = (venueName ?? '').trim();
-  if (formattedDate && cleanVenue) return `${formattedDate} · ${cleanVenue}`;
-  return cleanVenue || formattedDate || 'Digital Wedding Invitation';
+  if (formattedDate && cleanVenue) {
+    return `Jemputan ke majlis perkahwinan pada ${formattedDate} di ${cleanVenue}. Klik untuk lihat butiran majlis, lokasi & RSVP.`;
+  }
+  if (cleanVenue) {
+    return `Jemputan ke majlis perkahwinan di ${cleanVenue}. Klik untuk lihat butiran majlis, lokasi & RSVP.`;
+  }
+  if (formattedDate) {
+    return `Jemputan ke majlis perkahwinan pada ${formattedDate}. Klik untuk lihat butiran majlis, lokasi & RSVP.`;
+  }
+  return 'Jemputan rasmi ke majlis perkahwinan. Klik untuk lihat aturcara, lokasi Waze/Maps & pengesahan kehadiran (RSVP).';
 }
 
 function getInitialRouteState(): InitialRouteState {
@@ -161,7 +169,7 @@ export default function App() {
 
   useEffect(() => {
     if (isLoadingInvite || !weddingData) {
-      document.title = 'Walimatulurus — Digital Wedding Invitation';
+      document.title = 'Kad Jemputan Perkahwinan';
       return;
     }
 
