@@ -141,8 +141,8 @@ export function RsvpAndWishes({
     <motion.section
       initial={reveal.initial}
       whileInView={reveal.visible}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={reveal.transition}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
       className="px-10 py-10 sm:px-11"
       style={{ backgroundColor: theme.surfaceBg }}
     >
@@ -225,7 +225,7 @@ export function RsvpAndWishes({
       ) : (
         <form
           onSubmit={handleSubmit}
-          className="mt-6 space-y-4 rounded-xl border p-5"
+          className="relative mt-6 space-y-4 rounded-xl border p-5"
           style={{
             backgroundColor: theme.elevatedBg,
             borderColor: theme.hairline,
@@ -234,6 +234,26 @@ export function RsvpAndWishes({
           }}
           noValidate
         >
+          <span
+            className="pointer-events-none absolute top-2 left-2 h-2 w-2 border-t border-l opacity-65"
+            style={{ borderColor: theme.goldFoil }}
+            aria-hidden="true"
+          />
+          <span
+            className="pointer-events-none absolute top-2 right-2 h-2 w-2 border-t border-r opacity-65"
+            style={{ borderColor: theme.goldFoil }}
+            aria-hidden="true"
+          />
+          <span
+            className="pointer-events-none absolute bottom-2 left-2 h-2 w-2 border-b border-l opacity-65"
+            style={{ borderColor: theme.goldFoil }}
+            aria-hidden="true"
+          />
+          <span
+            className="pointer-events-none absolute right-2 bottom-2 h-2 w-2 border-r border-b opacity-65"
+            style={{ borderColor: theme.goldFoil }}
+            aria-hidden="true"
+          />
           <div>
             <label
               htmlFor="rsvp-name"
@@ -466,10 +486,17 @@ export function RsvpAndWishes({
             safeWishes.map((item) => (
               <article
                 key={item.id}
-                className="px-4 py-4"
+                className="relative px-4 py-4"
                 style={{ borderColor: theme.hairline }}
               >
-                <div className="flex flex-col gap-1">
+                <span
+                  className="pointer-events-none absolute top-2 right-4 font-serif-editorial text-4xl leading-none opacity-20 select-none"
+                  style={{ color: theme.goldFoil }}
+                  aria-hidden="true"
+                >
+                  &ldquo;
+                </span>
+                <div className="flex flex-col gap-1 pr-5">
                   <h4
                     className="font-serif-editorial text-lg font-medium leading-snug"
                     style={{ color: theme.inkPrimary }}

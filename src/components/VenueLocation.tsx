@@ -28,8 +28,8 @@ export function VenueLocation({ data, theme }: VenueLocationProps) {
     <motion.section
       initial={reveal.initial}
       whileInView={reveal.visible}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={reveal.transition}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
       className="px-10 py-10 sm:px-11"
       style={{ backgroundColor: theme.canvasBg }}
     >
@@ -54,16 +54,17 @@ export function VenueLocation({ data, theme }: VenueLocationProps) {
         </p>
       </div>
 
-      {/* Embedded Map Preview */}
+      {/* Embedded Map Preview with Luxury Frame */}
       <div
-        className="mt-6 overflow-hidden rounded-xl border"
+        className="relative mt-6 overflow-hidden rounded-xl border p-1"
         style={{
           borderColor: theme.hairline,
-          backgroundColor: theme.surfaceBg,
+          backgroundColor: theme.elevatedBg,
           boxShadow:
-            '0 14px 30px -12px rgba(28, 22, 18, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.45)',
+            '0 14px 30px -12px rgba(28, 22, 18, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.55)',
         }}
       >
+        <div className="overflow-hidden rounded-lg">
         {validEmbed ? (
           <iframe
             title={`Map preview of ${data.venueName}`}
@@ -82,6 +83,7 @@ export function VenueLocation({ data, theme }: VenueLocationProps) {
             <p className="text-xs">Add a valid Google Maps embed URL in the editor to preview the map.</p>
           </div>
         )}
+        </div>
       </div>
 
       {/* One-tap Navigation Buttons */}

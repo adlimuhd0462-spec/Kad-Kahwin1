@@ -135,9 +135,7 @@ export function AmbientParticles({
                   width: `${p.size}px`,
                   height: `${p.size}px`,
                   background:
-                    'radial-gradient(circle, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.62) 45%, rgba(255,255,255,0) 76%)',
-                  boxShadow: '0 0 6px rgba(255, 255, 255, 0.55)',
-                  filter: p.blurPx ? `blur(${p.blurPx}px)` : undefined,
+                    'radial-gradient(circle, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.58) 42%, rgba(255,255,255,0) 76%)',
                   '--dur': p.dur,
                   '--delay': p.delay,
                   '--drift-x': p.drift,

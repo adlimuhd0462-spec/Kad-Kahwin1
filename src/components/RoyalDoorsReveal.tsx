@@ -23,7 +23,7 @@ export function RoyalDoorsReveal({ data, onComplete }: RoyalDoorsRevealProps) {
 
   return (
     <div
-      className="pointer-events-none fixed inset-y-0 left-1/2 z-40 flex w-full max-w-[480px] -translate-x-1/2 overflow-hidden"
+      className="pointer-events-none absolute inset-x-0 top-0 z-40 flex h-[100dvh] w-full overflow-hidden"
       style={{ perspective: '1200px' }}
       aria-hidden="true"
     >

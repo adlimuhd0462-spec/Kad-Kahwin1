@@ -674,7 +674,7 @@ export function NaturalSideBorders({
     <div
       className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
       style={{
-        filter: 'drop-shadow(0 1.5px 2px rgba(36, 31, 28, 0.14))',
+        contain: 'layout style paint',
       }}
       aria-hidden="true"
     >

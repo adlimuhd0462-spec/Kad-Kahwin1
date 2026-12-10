@@ -25,6 +25,7 @@ import { RsvpAndWishes } from './components/RsvpAndWishes';
 import { NaturalSideBorders } from './components/NaturalSideBorders';
 import { AmbientParticles } from './components/AmbientParticles';
 import { RoyalDoorsReveal } from './components/RoyalDoorsReveal';
+import { OrnamentalDivider } from './components/OrnamentalDivider';
 import { PinPromptModal } from './components/PinPromptModal';
 import { AdminEditorDrawer } from './components/AdminEditorDrawer';
 import { CoupleRsvpDashboard } from './components/CoupleRsvpDashboard';
@@ -330,7 +331,7 @@ export default function App() {
       const started = ambientMusic.start();
       setMusicPlaying(started);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   };
 
   const handleFooterTap = () => {
@@ -454,7 +455,7 @@ export default function App() {
       >
         {/* Centered Mobile Frame (max-width 480px) with 3D Tactile Card Depth */}
         <main
-          className={`paper-grain relative mx-auto min-h-[100dvh] w-full max-w-[480px] overflow-x-hidden transition-all duration-500 ${
+          className={`paper-grain relative mx-auto min-h-[100dvh] w-full max-w-[480px] overflow-x-clip transition-colors duration-300 ${
             isEditorOpen ? 'lg:mr-[420px] lg:ml-auto' : ''
           }`}
           style={{
@@ -492,121 +493,120 @@ export default function App() {
               </div>
             ) : null}
 
-            <AnimatePresence mode={resolvedData.animationStyle === 'royal-doors' ? 'sync' : 'wait'}>
-              {!isOpened ? (
-                <CoverReveal
-                  key="cover"
-                  data={weddingData}
+            {/* Inner Invitation (Mounts immediately at 0ms on open so scrolling never freezes) */}
+            {isOpened ? (
+              <div
+                style={{
+                  backgroundColor: theme.canvasBg,
+                  color: theme.inkPrimary,
+                }}
+                className="relative"
+              >
+                {/* Full-Height Continuous Stationery Borders (Top to Bottom) */}
+                <NaturalSideBorders
                   theme={theme}
-                  musicPlaying={musicPlaying}
-                  onToggleMusic={handleToggleMusic}
-                  onOpen={handleOpenInvitation}
+                  borderId={weddingData.innerBorder}
+                  breezeMotion={weddingData.animationStyle === 'botanical-breeze'}
                 />
-              ) : (
-                <motion.div
-                  key="invitation-body"
-                  initial={
-                    weddingData.animationStyle === 'royal-doors'
-                      ? { opacity: 1, y: 0 }
-                      : weddingData.animationStyle === 'botanical-breeze'
-                        ? { opacity: 0, scale: 0.975 }
-                        : weddingData.animationStyle === 'editorial-slide'
-                          ? { opacity: 0, y: 24 }
-                          : { opacity: 0, y: 18 }
-                  }
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{
-                    duration:
-                      weddingData.animationStyle === 'royal-doors'
-                        ? 0.25
-                        : weddingData.animationStyle === 'editorial-slide'
-                          ? 0.95
-                          : 1.35,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
+
+                {/* Subtle Non-Blocking Ambient Particle Effect */}
+                <AmbientParticles effect={safeAmbientParticle} theme={theme} />
+
+                {/* Invitation Sections */}
+                <div className="relative z-0">
+                  <CoupleAndParents data={weddingData} theme={theme} />
+                  <OrnamentalDivider
+                    theme={theme}
+                    variant="lotus"
+                    backgroundColor={theme.surfaceBg}
+                  />
+                  <CeremonyCountdown data={weddingData} theme={theme} />
+                  <OrnamentalDivider
+                    theme={theme}
+                    variant="laurel"
+                    backgroundColor={theme.canvasBg}
+                  />
+                  <VenueLocation data={weddingData} theme={theme} />
+                  <OrnamentalDivider
+                    theme={theme}
+                    variant="diamond"
+                    backgroundColor={theme.surfaceBg}
+                  />
+                  <RsvpAndWishes
+                    wishes={wishes}
+                    onAddWish={handleAddWish}
+                    theme={theme}
+                    coupleLabel={`${weddingData.brideNickname} & ${weddingData.groomNickname}`}
+                    animationStyle={weddingData.animationStyle}
+                  />
+                </div>
+
+                {/* Quiet Editorial Footer with Secret Triple-Tap Trigger */}
+                <footer
+                  className="relative z-0 border-t px-10 pt-8 pb-12 text-center sm:px-11"
                   style={{
                     backgroundColor: theme.canvasBg,
-                    color: theme.inkPrimary,
-                    willChange: 'transform, opacity',
+                    borderColor: theme.hairline,
                   }}
-                  className="relative"
                 >
-                  {/* Full-Height Continuous Stationery Borders (Top to Bottom) */}
-                  <NaturalSideBorders
-                    theme={theme}
-                    borderId={weddingData.innerBorder}
-                    breezeMotion={weddingData.animationStyle === 'botanical-breeze'}
-                  />
+                  <p
+                    className="font-serif-editorial text-2xl italic"
+                    style={{ color: theme.inkPrimary }}
+                  >
+                    {weddingData.brideNickname} &amp; {weddingData.groomNickname}
+                  </p>
+                  <p
+                    onClick={handleFooterTap}
+                    className="mt-2 select-none text-[11px] tracking-wider"
+                    style={{ color: theme.inkMuted }}
+                  >
+                    &copy; {ceremonyYear} {weddingData.brideNickname} &amp;{' '}
+                    {weddingData.groomNickname} · All Rights Reserved
+                  </p>
+                </footer>
 
-                  {/* Subtle Non-Blocking Ambient Particle Effect */}
-                  <AmbientParticles effect={safeAmbientParticle} theme={theme} />
-
-                  {/* Invitation Sections */}
-                  <div className="relative z-0">
-                    <CoupleAndParents data={weddingData} theme={theme} />
-                    <CeremonyCountdown data={weddingData} theme={theme} />
-                    <VenueLocation data={weddingData} theme={theme} />
-                    <RsvpAndWishes
-                      wishes={wishes}
-                      onAddWish={handleAddWish}
-                      theme={theme}
-                      coupleLabel={`${weddingData.brideNickname} & ${weddingData.groomNickname}`}
-                      animationStyle={weddingData.animationStyle}
-                    />
-                  </div>
-
-                  {/* Quiet Editorial Footer with Secret Triple-Tap Trigger */}
-                  <footer
-                    className="relative z-0 border-t px-10 pt-8 pb-12 text-center sm:px-11"
+                {/* Luxury Floating Vinyl / Music Player Toggle (bottom-right) */}
+                <div className="pointer-events-none sticky bottom-4 z-30 -mt-16 flex justify-end px-4 pb-4">
+                  <button
+                    type="button"
+                    onClick={handleToggleMusic}
+                    aria-label={musicPlaying ? 'Pause background music' : 'Play background music'}
+                    aria-pressed={musicPlaying}
+                    className="pointer-events-auto relative inline-flex h-[46px] w-[46px] items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
                     style={{
-                      backgroundColor: theme.canvasBg,
-                      borderColor: theme.hairline,
+                      borderColor: musicPlaying ? theme.goldFoil : theme.hairline,
+                      backgroundColor: 'rgba(255, 255, 255, 0.92)',
+                      color: musicPlaying ? theme.accent : theme.inkMuted,
+                      outlineColor: theme.accent,
+                      boxShadow:
+                        '0 8px 20px -6px rgba(28, 22, 18, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.85)',
                     }}
                   >
-                    <p
-                      className="font-serif-editorial text-2xl italic"
-                      style={{ color: theme.inkPrimary }}
-                    >
-                      {weddingData.brideNickname} &amp; {weddingData.groomNickname}
-                    </p>
-                    <p
-                      onClick={handleFooterTap}
-                      className="mt-2 select-none text-[11px] tracking-wider"
-                      style={{ color: theme.inkMuted }}
-                    >
-                      &copy; {ceremonyYear} {weddingData.brideNickname} &amp;{' '}
-                      {weddingData.groomNickname} · All Rights Reserved
-                    </p>
-                  </footer>
+                    {musicPlaying ? (
+                      <Disc3 className="h-5 w-5 animate-vinyl-spin" />
+                    ) : (
+                      <VolumeX className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            ) : null}
 
-                  {/* Luxury Floating Vinyl / Music Player Toggle (bottom-right) */}
-                  <div className="pointer-events-none sticky bottom-4 z-30 -mt-16 flex justify-end px-4 pb-4">
-                    <button
-                      type="button"
-                      onClick={handleToggleMusic}
-                      aria-label={musicPlaying ? 'Pause background music' : 'Play background music'}
-                      aria-pressed={musicPlaying}
-                      className="pointer-events-auto relative inline-flex h-[46px] w-[46px] items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
-                      style={{
-                        borderColor: musicPlaying ? theme.goldFoil : theme.hairline,
-                        backgroundColor: 'rgba(255, 255, 255, 0.92)',
-                        color: musicPlaying ? theme.accent : theme.inkMuted,
-                        outlineColor: theme.accent,
-                        boxShadow:
-                          '0 8px 20px -6px rgba(28, 22, 18, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.85)',
-                      }}
-                    >
-                      {musicPlaying ? (
-                        <Disc3 className="h-5 w-5 animate-vinyl-spin" />
-                      ) : (
-                        <VolumeX className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {/* Cover Overlay (Unmounts gracefully over Page 2 without blocking scroll) */}
+            <div className={isOpened ? 'pointer-events-none' : ''}>
+              <AnimatePresence>
+                {!isOpened ? (
+                  <CoverReveal
+                    key="cover"
+                    data={weddingData}
+                    theme={theme}
+                    musicPlaying={musicPlaying}
+                    onToggleMusic={handleToggleMusic}
+                    onOpen={handleOpenInvitation}
+                  />
+                ) : null}
+              </AnimatePresence>
+            </div>
 
             {isDoorTransitioning ? (
               <RoyalDoorsReveal

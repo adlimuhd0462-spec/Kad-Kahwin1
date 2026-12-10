@@ -97,8 +97,8 @@ export function CeremonyCountdown({ data, theme }: CeremonyCountdownProps) {
     <motion.section
       initial={reveal.initial}
       whileInView={reveal.visible}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={reveal.transition}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
       className="px-10 py-10 sm:px-11"
       style={{ backgroundColor: theme.surfaceBg }}
     >
@@ -124,9 +124,9 @@ export function CeremonyCountdown({ data, theme }: CeremonyCountdownProps) {
         </p>
       </div>
 
-      {/* Live Countdown Grid */}
+      {/* Live Countdown Grid with Gold Foil Corner Brackets */}
       <div
-        className="mt-7 rounded-xl border p-4"
+        className="relative mt-7 rounded-xl border p-4"
         style={{
           backgroundColor: theme.elevatedBg,
           borderColor: theme.hairline,
@@ -134,6 +134,26 @@ export function CeremonyCountdown({ data, theme }: CeremonyCountdownProps) {
             '0 12px 28px -12px rgba(28, 22, 18, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
         }}
       >
+        <span
+          className="pointer-events-none absolute top-2 left-2 h-2 w-2 border-t border-l opacity-70"
+          style={{ borderColor: theme.goldFoil }}
+          aria-hidden="true"
+        />
+        <span
+          className="pointer-events-none absolute top-2 right-2 h-2 w-2 border-t border-r opacity-70"
+          style={{ borderColor: theme.goldFoil }}
+          aria-hidden="true"
+        />
+        <span
+          className="pointer-events-none absolute bottom-2 left-2 h-2 w-2 border-b border-l opacity-70"
+          style={{ borderColor: theme.goldFoil }}
+          aria-hidden="true"
+        />
+        <span
+          className="pointer-events-none absolute right-2 bottom-2 h-2 w-2 border-r border-b opacity-70"
+          style={{ borderColor: theme.goldFoil }}
+          aria-hidden="true"
+        />
         {remaining.isPast ? (
           <div className="py-3 text-center">
             <p className="font-serif-editorial text-xl font-medium" style={{ color: theme.inkPrimary }}>
@@ -169,7 +189,7 @@ export function CeremonyCountdown({ data, theme }: CeremonyCountdownProps) {
         )}
       </div>
 
-      {/* Event Schedule */}
+      {/* Event Schedule with Luxury Vertical Diamond Timeline */}
       <div className="mt-8">
         <p
           className="mb-4 text-center text-[11px] font-medium tracking-[0.2em] uppercase"
@@ -190,9 +210,22 @@ export function CeremonyCountdown({ data, theme }: CeremonyCountdownProps) {
           {data.schedule.map((item) => (
             <div
               key={item.id}
-              className="px-4 py-4"
+              className="relative flex gap-3.5 px-4 py-4"
               style={{ borderColor: theme.hairline }}
             >
+              <div className="mt-1.5 flex shrink-0 flex-col items-center" aria-hidden="true">
+                <span
+                  className="h-2.5 w-2.5 rotate-45 border"
+                  style={{
+                    borderColor: theme.goldFoil,
+                    backgroundColor: theme.accentSoft,
+                  }}
+                />
+                <span
+                  className="mt-1.5 w-px flex-1 opacity-45"
+                  style={{ backgroundColor: theme.goldFoil }}
+                />
+              </div>
               <div className="flex flex-col gap-1">
                 <span
                   className="text-xs font-medium tabular-nums tracking-wide"

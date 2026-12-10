@@ -158,17 +158,17 @@ export function CoverReveal({
     data.animationStyle === 'royal-doors'
       ? { opacity: 0 }
       : data.animationStyle === 'botanical-breeze'
-        ? { opacity: 0, scale: 1.04 }
+        ? { opacity: 0, scale: 1.03 }
         : data.animationStyle === 'editorial-slide'
-          ? { opacity: 0, y: -36 }
-          : { opacity: 0, y: -28, scale: 0.97, rotateX: -6 };
+          ? { opacity: 0, y: -40 }
+          : { opacity: 0, y: -32, scale: 0.98 };
 
   const exitDuration =
     data.animationStyle === 'royal-doors'
       ? 0.01
       : data.animationStyle === 'editorial-slide'
-        ? 1.15
-        : 1.35;
+        ? 0.55
+        : 0.78;
 
   return (
     <motion.section
@@ -179,7 +179,7 @@ export function CoverReveal({
       transition={{ duration: exitDuration, ease: EASE_LUXURY }}
       onMouseMove={handlePointerMove}
       onMouseLeave={handlePointerLeave}
-      className={`relative flex min-h-[100dvh] flex-col justify-between overflow-hidden px-5 py-6 sm:min-h-[840px] ${
+      className={`absolute inset-x-0 top-0 z-30 flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden px-5 py-6 ${
         coverBg.hasGrain && !hasValidCustomImage ? 'paper-grain' : ''
       }`}
       style={{
@@ -242,13 +242,18 @@ export function CoverReveal({
         </div>
       ) : null}
 
-      {/* Top row: subtitle & music toggle */}
+      {/* Top row: subtitle with diamond flourishes & music toggle */}
       <div className="relative z-20 flex items-center justify-between px-3 pt-2">
         <span
-          className="text-[11px] font-medium tracking-[0.22em] uppercase"
+          className="inline-flex items-center gap-2 text-[11px] font-medium tracking-[0.22em] uppercase"
           style={{ color: outerTextMuted }}
         >
-          {subtitleText}
+          <span
+            className="h-1.5 w-1.5 rotate-45 opacity-80"
+            style={{ backgroundColor: outerGold }}
+            aria-hidden="true"
+          />
+          <span>{subtitleText}</span>
         </span>
         <button
           type="button"
