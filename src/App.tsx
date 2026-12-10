@@ -30,16 +30,52 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 
 interface InitialRouteState {
   coupleSlug: string;
+  fetchSlugTarget: string;
   hasExplicitSlug: boolean;
   isEditParam: boolean;
   isRsvpDashboardParam: boolean;
   fallbackData: WeddingData;
 }
 
+function upsertMetaTag(
+  attrName: 'name' | 'property',
+  attrValue: string,
+  content: string,
+) {
+  if (typeof document === 'undefined') return;
+  let tag = document.querySelector<HTMLMetaElement>(
+    `meta[${attrName}="${attrValue}"]`,
+  );
+  if (!tag) {
+    tag = document.createElement('meta');
+    tag.setAttribute(attrName, attrValue);
+    document.head.appendChild(tag);
+  }
+  tag.setAttribute('content', content);
+}
+
+function formatMetaWeddingDescription(dateStr?: string, venueName?: string): string {
+  let formattedDate = '';
+  if (dateStr) {
+    const parsed = new Date(`${dateStr}T00:00:00`);
+    if (!Number.isNaN(parsed.getTime())) {
+      formattedDate = parsed.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+    }
+  }
+  const cleanVenue = (venueName ?? '').trim();
+  if (formattedDate && cleanVenue) return `${formattedDate} · ${cleanVenue}`;
+  return cleanVenue || formattedDate || 'Digital Wedding Invitation';
+}
+
 function getInitialRouteState(): InitialRouteState {
   if (typeof window === 'undefined') {
     return {
       coupleSlug: 'amira-hakim',
+      fetchSlugTarget: '',
       hasExplicitSlug: false,
       isEditParam: false,
       isRsvpDashboardParam: false,
@@ -48,10 +84,28 @@ function getInitialRouteState(): InitialRouteState {
   }
 
   const params = new URLSearchParams(window.location.search);
-  const rawSlug = params.get('c') || '';
-  const cleanSlug = normalizeSlug(rawSlug);
-  const isEditParam = params.get('edit') === 'true';
-  const isRsvpDashboardParam = params.get('rsvp') === 'true';
+  const rawQuerySlug = params.get('c') || '';
+  const cleanQuerySlug = normalizeSlug(rawQuerySlug);
+
+  // Also support clean URL paths such as /kad-jemputan-amira-hakim
+  const trimmedPath = window.location.pathname.replace(/^\/+|\/+$/g, '');
+  const isSinglePathSegment =
+    Boolean(trimmedPath) &&
+    !trimmedPath.includes('/') &&
+    !trimmedPath.includes('.') &&
+    trimmedPath.toLowerCase() !== 'index.html';
+  const cleanPathSlug = isSinglePathSegment ? normalizeSlug(trimmedPath) : '';
+
+  const fetchSlugTarget = cleanQuerySlug || cleanPathSlug;
+  const resolvedDefaultSlug = cleanQuerySlug
+    ? cleanQuerySlug
+    : cleanPathSlug.startsWith('kad-jemputan-')
+      ? cleanPathSlug.replace(/^kad-jemputan-/, '') || cleanPathSlug
+      : cleanPathSlug;
+
+  // Support both ?edit=true and ?edit (as well as &edit / &edit=true)
+  const isEditParam = params.has('edit') && params.get('edit') !== 'false';
+  const isRsvpDashboardParam = params.has('rsvp') && params.get('rsvp') !== 'false';
   const legacyEncoded = params.get('d');
 
   let fallbackData = DEFAULT_WEDDING_DATA;
@@ -61,8 +115,9 @@ function getInitialRouteState(): InitialRouteState {
   }
 
   return {
-    coupleSlug: cleanSlug || 'amira-hakim',
-    hasExplicitSlug: Boolean(cleanSlug),
+    coupleSlug: resolvedDefaultSlug || 'amira-hakim',
+    fetchSlugTarget,
+    hasExplicitSlug: Boolean(fetchSlugTarget),
     isEditParam,
     isRsvpDashboardParam,
     fallbackData,
@@ -72,7 +127,7 @@ function getInitialRouteState(): InitialRouteState {
 export default function App() {
   const initialRef = useRef(getInitialRouteState());
   const [coupleSlug, setCoupleSlug] = useState<string>(initialRef.current.coupleSlug);
-  // Start as null when ?c=<slug> is present so default Amira & Hakim never flashes or sticks
+  // Start as null when ?c=<slug> or /kad-jemputan-<slug> is present so default Amira & Hakim never flashes or sticks
   const [weddingData, setWeddingData] = useState<WeddingData | null>(
     initialRef.current.hasExplicitSlug ? null : initialRef.current.fallbackData,
   );
@@ -87,7 +142,7 @@ export default function App() {
   const [musicPlaying, setMusicPlaying] = useState(false);
 
   // Hidden Admin Editor & Couple RSVP Report view states
-  // Never unlock Admin Editor automatically on ?edit=true — always require PIN lock modal first
+  // Never unlock Admin Editor automatically on ?edit / ?edit=true — always require PIN lock modal first
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [pendingEditUnlock, setPendingEditUnlock] = useState(
     initialRef.current.isEditParam && !initialRef.current.isRsvpDashboardParam,
@@ -109,7 +164,19 @@ export default function App() {
       document.title = 'Walimatulurus — Digital Wedding Invitation';
       return;
     }
-    document.title = `${weddingData.brideNickname} & ${weddingData.groomNickname} — Digital Wedding Invitation`;
+
+    const dynamicTitle = `Kad Jemputan Perkahwinan ${weddingData.brideNickname} & ${weddingData.groomNickname}`;
+    const dynamicDesc = formatMetaWeddingDescription(
+      weddingData.ceremonyDate,
+      weddingData.venueName,
+    );
+
+    document.title = dynamicTitle;
+    upsertMetaTag('property', 'og:title', dynamicTitle);
+    upsertMetaTag('name', 'twitter:title', dynamicTitle);
+    upsertMetaTag('property', 'og:description', dynamicDesc);
+    upsertMetaTag('name', 'twitter:description', dynamicDesc);
+    upsertMetaTag('name', 'description', dynamicDesc);
   }, [isLoadingInvite, weddingData]);
 
   useEffect(() => {
@@ -124,6 +191,7 @@ export default function App() {
     try {
       const res = await fetchInvitationBySlug(slugToFetch);
       if (res.data) {
+        if (res.matchedSlug) setCoupleSlug(res.matchedSlug);
         setWeddingData(res.data);
       } else if (res.error && !res.error.toLowerCase().includes('0 rows')) {
         // Real fetch error (network/permissions); allow retry or fallback
@@ -138,7 +206,7 @@ export default function App() {
     }
   }, []);
 
-  // Load invitation config from Supabase when ?c=<slug> is present
+  // Load invitation config from Supabase when ?c=<slug> or /kad-jemputan-<slug> is present
   useEffect(() => {
     if (!initialRef.current.hasExplicitSlug) {
       setIsLoadingInvite(false);
@@ -151,9 +219,10 @@ export default function App() {
 
     (async () => {
       try {
-        const res = await fetchInvitationBySlug(initialRef.current.coupleSlug);
+        const res = await fetchInvitationBySlug(initialRef.current.fetchSlugTarget);
         if (cancelled) return;
         if (res.data) {
+          if (res.matchedSlug) setCoupleSlug(res.matchedSlug);
           setWeddingData(res.data);
         } else {
           if (res.error && !res.error.toLowerCase().includes('0 rows')) {
@@ -259,7 +328,9 @@ export default function App() {
     setIsEditorOpen(false);
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set('c', activeSlug);
+      if (!url.pathname.startsWith('/kad-jemputan-')) {
+        url.searchParams.set('c', activeSlug);
+      }
       url.searchParams.set('rsvp', 'true');
       window.history.replaceState({}, '', url.toString());
     } catch {
@@ -272,7 +343,7 @@ export default function App() {
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete('rsvp');
-      if (activeSlug) {
+      if (activeSlug && !url.pathname.startsWith('/kad-jemputan-')) {
         url.searchParams.set('c', activeSlug);
       }
       window.history.replaceState({}, '', url.toString());

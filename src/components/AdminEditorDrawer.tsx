@@ -6,6 +6,7 @@ import {
   Copy,
   Eye,
   ImagePlus,
+  Link2,
   Loader2,
   Plus,
   RotateCcw,
@@ -29,6 +30,7 @@ import {
   WeddingData,
 } from '../types/wedding';
 import {
+  buildClientInviteUrl,
   buildCoupleRsvpDashboardUrl,
   buildShortGuestUrl,
   normalizeSlug,
@@ -184,6 +186,7 @@ export function AdminEditorDrawer({
   const [activeTab, setActiveTab] = useState<EditorTab>('cover');
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [clientLinkCopied, setClientLinkCopied] = useState(false);
   const [rsvpCopied, setRsvpCopied] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isPermissionError, setIsPermissionError] = useState(false);
@@ -269,10 +272,17 @@ export function AdminEditorDrawer({
       return;
     }
 
-    // Reflect updated ?c=slug in browser URL without losing ?edit=true
+    // Reflect updated slug in browser URL without losing ?edit
     try {
       const current = new URL(window.location.href);
-      current.searchParams.set('c', targetSlug);
+      if (current.pathname.startsWith('/kad-jemputan-')) {
+        const cleanPathSlug = targetSlug.startsWith('kad-jemputan-')
+          ? targetSlug
+          : `kad-jemputan-${targetSlug}`;
+        current.pathname = `/${cleanPathSlug}`;
+      } else {
+        current.searchParams.set('c', targetSlug);
+      }
       window.history.replaceState({}, '', current.toString());
     } catch {
       // Ignore history errors
@@ -286,6 +296,20 @@ export function AdminEditorDrawer({
       window.setTimeout(() => setCopied(false), 3000);
     } catch {
       setCopied(false);
+    }
+  };
+
+  const handleCopyClientInviteLink = async () => {
+    const targetSlug = cleanSlug || autoSuggestedSlug;
+    onSlugChange(targetSlug);
+    const clientUrl = buildClientInviteUrl(targetSlug);
+    setShareUrlPreview(clientUrl);
+    try {
+      await navigator.clipboard.writeText(clientUrl);
+      setClientLinkCopied(true);
+      window.setTimeout(() => setClientLinkCopied(false), 3000);
+    } catch {
+      setClientLinkCopied(false);
     }
   };
 
@@ -1095,6 +1119,24 @@ export function AdminEditorDrawer({
             <>
               <Copy className="h-4 w-4 shrink-0" />
               <span>Save &amp; Copy Guest Link</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleCopyClientInviteLink()}
+          className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-stone-200 bg-white px-4 py-2 text-xs font-medium text-stone-800 transition-colors hover:bg-stone-50 active:scale-[0.98]"
+        >
+          {clientLinkCopied ? (
+            <>
+              <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+              <span>Client Invite Link Copied</span>
+            </>
+          ) : (
+            <>
+              <Link2 className="h-3.5 w-3.5 shrink-0" />
+              <span>Copy Client Invite Link</span>
             </>
           )}
         </button>

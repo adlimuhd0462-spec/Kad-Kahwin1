@@ -192,13 +192,18 @@ export function CoupleRsvpDashboard({
   const coupleHeading =
     brideLabel && groomLabel ? `${brideLabel} & ${groomLabel}` : cleanSlug;
 
+  const backHref =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/kad-jemputan-')
+      ? window.location.pathname
+      : `/?c=${encodeURIComponent(cleanSlug)}`;
+
   return (
     <div className="min-h-screen w-full bg-[#FAF8F5] text-stone-800">
       <div className="mx-auto w-full max-w-[540px] px-4 py-6 sm:px-6">
         {/* Top Bar */}
         <div className="flex items-center justify-between gap-2 border-b border-stone-200 pb-4">
           <a
-            href={`/?c=${encodeURIComponent(cleanSlug)}`}
+            href={backHref}
             onClick={(e) => {
               e.preventDefault();
               onBackToInvitation();

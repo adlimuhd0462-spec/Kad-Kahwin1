@@ -127,47 +127,57 @@ export function mapRsvpRowToWish(row: SupabaseRsvpRow | null | undefined): RsvpW
 
 export async function fetchInvitationBySlug(slug: string): Promise<{
   data: WeddingData | null;
+  matchedSlug: string | null;
   error: string | null;
 }> {
   const cleanSlug = normalizeSlug(slug);
-  if (!cleanSlug) return { data: null, error: null };
+  if (!cleanSlug) return { data: null, matchedSlug: null, error: null };
 
-  try {
-    const { data, error } = await supabase
-      .from('invitations')
-      .select('config')
-      .eq('slug', cleanSlug)
-      .single();
+  const candidates = cleanSlug.startsWith('kad-jemputan-')
+    ? [cleanSlug, cleanSlug.replace(/^kad-jemputan-/, '')].filter(Boolean)
+    : [cleanSlug];
 
-    if (error) {
-      return { data: null, error: error.message };
+  let lastError: string | null = null;
+
+  for (const candidate of candidates) {
+    try {
+      const { data, error } = await supabase
+        .from('invitations')
+        .select('config')
+        .eq('slug', candidate)
+        .single();
+
+      if (error) {
+        lastError = error.message;
+        continue;
+      }
+
+      if (!data || !data.config) {
+        continue;
+      }
+
+      const parsedConfig =
+        typeof data.config === 'string'
+          ? (JSON.parse(data.config) as Partial<WeddingData>)
+          : (data.config as Partial<WeddingData>);
+
+      return {
+        data: {
+          ...DEFAULT_WEDDING_DATA,
+          ...parsedConfig,
+          schedule: Array.isArray(parsedConfig.schedule)
+            ? parsedConfig.schedule
+            : DEFAULT_WEDDING_DATA.schedule,
+        },
+        matchedSlug: candidate,
+        error: null,
+      };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : 'Failed to load invitation';
     }
-
-    if (!data || !data.config) {
-      return { data: null, error: null };
-    }
-
-    const parsedConfig =
-      typeof data.config === 'string'
-        ? (JSON.parse(data.config) as Partial<WeddingData>)
-        : (data.config as Partial<WeddingData>);
-
-    return {
-      data: {
-        ...DEFAULT_WEDDING_DATA,
-        ...parsedConfig,
-        schedule: Array.isArray(parsedConfig.schedule)
-          ? parsedConfig.schedule
-          : DEFAULT_WEDDING_DATA.schedule,
-      },
-      error: null,
-    };
-  } catch (err) {
-    return {
-      data: null,
-      error: err instanceof Error ? err.message : 'Failed to load invitation',
-    };
   }
+
+  return { data: null, matchedSlug: null, error: lastError };
 }
 
 export async function upsertInvitation(
@@ -437,6 +447,16 @@ export function subscribeToRsvps(
   } catch {
     return () => {};
   }
+}
+
+export const CLIENT_INVITE_BASE_URL = 'https://walimatulurus-digital.vercel.app';
+
+export function buildClientInviteUrl(slug: string): string {
+  const cleanSlug = normalizeSlug(slug) || 'amira-hakim';
+  const pathSlug = cleanSlug.startsWith('kad-jemputan-')
+    ? cleanSlug
+    : `kad-jemputan-${cleanSlug}`;
+  return `${CLIENT_INVITE_BASE_URL}/${encodeURIComponent(pathSlug)}`;
 }
 
 export function buildShortGuestUrl(slug: string): string {

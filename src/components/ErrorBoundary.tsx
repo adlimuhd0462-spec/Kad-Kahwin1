@@ -31,12 +31,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   private getInvitationBackUrl(): string {
     try {
-      const params = new URLSearchParams(window.location.search);
-      const slug = params.get('c');
-      if (slug) {
-        return `${window.location.pathname}?c=${encodeURIComponent(slug)}`;
-      }
-      return window.location.pathname || '/';
+      const url = new URL(window.location.href);
+      url.searchParams.delete('rsvp');
+      url.searchParams.delete('edit');
+      return url.pathname + url.search;
     } catch {
       return '/';
     }
