@@ -1,6 +1,10 @@
 import {
+  AmbientParticleId,
+  AnimationStyleId,
   CoverBackgroundId,
   CoverFrameId,
+  InnerBorderId,
+  MusicTrackId,
   ThemePresetId,
   WaxSealColorId,
 } from '../types/wedding';
@@ -273,3 +277,136 @@ export const WAX_SEAL_PRESETS: Record<WaxSealColorId, WaxSealPalette> = {
     rim: '#D3CBB9',
   },
 };
+
+export interface PresetOption<T extends string> {
+  id: T;
+  name: string;
+  description: string;
+}
+
+export const INNER_BORDER_PRESETS: PresetOption<InnerBorderId>[] = [
+  {
+    id: 'rattan-vine',
+    name: 'Rattan & Botanical Vine',
+    description: 'Woven cane & eucalyptus leaves',
+  },
+  {
+    id: 'double-gold',
+    name: 'Classic Double Gold',
+    description: 'Twin metallic lines & corner knots',
+  },
+  {
+    id: 'songket-lattice',
+    name: 'Malay Songket Lattice',
+    description: 'Traditional geometric filigree',
+  },
+  {
+    id: 'wildflower-fern',
+    name: 'Wildflower & Fern',
+    description: 'Scattered ferns & pressed blooms',
+  },
+  {
+    id: 'clean-minimal',
+    name: 'Clean Minimalist',
+    description: 'Pure paper without borders',
+  },
+];
+
+export const ANIMATION_STYLE_PRESETS: PresetOption<AnimationStyleId>[] = [
+  {
+    id: 'envelope-unfold',
+    name: 'Classic Envelope Unfold',
+    description: 'Soft seal dissolve & upward fade',
+  },
+  {
+    id: 'royal-doors',
+    name: 'Royal Double-Door Gate',
+    description: 'Palace doors slide open from center',
+  },
+  {
+    id: 'botanical-breeze',
+    name: 'Botanical Breeze & Scale',
+    description: 'Soft zoom with swaying corner flora',
+  },
+  {
+    id: 'editorial-slide',
+    name: 'Editorial Silk Slide',
+    description: 'Crisp, swift luxury slide-up',
+  },
+];
+
+export const AMBIENT_PARTICLE_PRESETS: PresetOption<AmbientParticleId>[] = [
+  {
+    id: 'gold-dust',
+    name: 'Floating Gold Dust',
+    description: 'Warm golden motes drifting up',
+  },
+  {
+    id: 'rose-petals',
+    name: 'Falling Rose Petals',
+    description: 'Slow translucent sakura & rose petals',
+  },
+  {
+    id: 'fireflies-bokeh',
+    name: 'Fireflies & Bokeh',
+    description: 'Soft glowing light orbs pulsing',
+  },
+  {
+    id: 'none',
+    name: 'None (Clean)',
+    description: 'Still paper without particles',
+  },
+];
+
+export const MUSIC_TRACK_PRESETS: PresetOption<MusicTrackId>[] = [
+  {
+    id: 'piano-romance',
+    name: 'Piano Romance',
+    description: 'Warm felt piano wedding arpeggios',
+  },
+  {
+    id: 'acoustic-guitar',
+    name: 'Acoustic Guitar Serenade',
+    description: 'Gentle plucked nylon waltz melody',
+  },
+  {
+    id: 'malay-gambus',
+    name: 'Malay Gambus Instrumental',
+    description: 'Soft traditional acoustic strings',
+  },
+  {
+    id: 'custom-url',
+    name: 'Custom MP3 Audio URL',
+    description: 'Play your own direct .mp3 link',
+  },
+];
+
+export function getSectionMotionConfig(style: AnimationStyleId = 'envelope-unfold') {
+  switch (style) {
+    case 'royal-doors':
+      return {
+        initial: { opacity: 0, y: 14, scale: 0.985 },
+        visible: { opacity: 1, y: 0, scale: 1 },
+        transition: { duration: 0.9, ease: [0.22, 1, 0.36, 1] as const },
+      };
+    case 'botanical-breeze':
+      return {
+        initial: { opacity: 0, y: 14, scale: 0.965 },
+        visible: { opacity: 1, y: 0, scale: 1 },
+        transition: { duration: 1.05, ease: [0.16, 1, 0.3, 1] as const },
+      };
+    case 'editorial-slide':
+      return {
+        initial: { opacity: 0, y: 24, scale: 1 },
+        visible: { opacity: 1, y: 0, scale: 1 },
+        transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] as const },
+      };
+    case 'envelope-unfold':
+    default:
+      return {
+        initial: { opacity: 0, y: 18, scale: 1 },
+        visible: { opacity: 1, y: 0, scale: 1 },
+        transition: { duration: 1.0, ease: [0.16, 1, 0.3, 1] as const },
+      };
+  }
+}

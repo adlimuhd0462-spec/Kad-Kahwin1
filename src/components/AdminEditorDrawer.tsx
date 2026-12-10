@@ -8,15 +8,23 @@ import {
   ImagePlus,
   Link2,
   Loader2,
+  Music2,
+  Pause,
+  Play,
   Plus,
   RotateCcw,
+  Sparkles,
   Trash2,
   Wand2,
   X,
 } from 'lucide-react';
 import {
+  AMBIENT_PARTICLE_PRESETS,
+  ANIMATION_STYLE_PRESETS,
   COVER_BACKGROUND_PRESETS,
   COVER_FRAME_PRESETS,
+  INNER_BORDER_PRESETS,
+  MUSIC_TRACK_PRESETS,
   THEME_PRESETS,
   ThemePalette,
   WAX_SEAL_PRESETS,
@@ -24,6 +32,7 @@ import {
 import {
   CoverBackgroundId,
   CoverFrameId,
+  InnerBorderId,
   ScheduleItem,
   ThemePresetId,
   WaxSealColorId,
@@ -43,6 +52,8 @@ interface AdminEditorDrawerProps {
   slug: string;
   data: WeddingData;
   theme: ThemePalette;
+  musicPlaying?: boolean;
+  onToggleMusic?: () => void;
   onSlugChange: (nextSlug: string) => void;
   onChange: (next: WeddingData) => void;
   onReset: () => void;
@@ -52,6 +63,95 @@ interface AdminEditorDrawerProps {
 }
 
 type EditorTab = 'cover' | 'couple' | 'parents' | 'schedule' | 'venue';
+
+function isValidHttpUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function InnerBorderThumbnail({
+  borderId,
+  accentColor,
+  goldColor,
+}: {
+  borderId: InnerBorderId;
+  accentColor: string;
+  goldColor: string;
+}) {
+  if (borderId === 'clean-minimal') {
+    return (
+      <div className="flex h-10 w-full items-center justify-center rounded-md border border-stone-200 bg-[#FAF7F2]">
+        <span className="text-[10px] tracking-widest text-stone-400 uppercase">Paper</span>
+      </div>
+    );
+  }
+
+  if (borderId === 'double-gold') {
+    return (
+      <div className="flex h-10 w-full items-center justify-center rounded-md border border-stone-200 bg-[#FAF7F2]">
+        <svg viewBox="0 0 64 40" className="h-8 w-12" fill="none" aria-hidden="true">
+          <rect x="6" y="4" width="52" height="32" stroke={goldColor} strokeWidth="1" />
+          <rect x="10" y="8" width="44" height="24" stroke={goldColor} strokeWidth="0.6" strokeOpacity="0.65" />
+          <path d="M6 12 H14 V4 M50 4 V12 H58 M6 28 H14 V36 M50 36 V28 H58" stroke={goldColor} strokeWidth="0.9" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (borderId === 'songket-lattice') {
+    return (
+      <div className="flex h-10 w-full items-center justify-center rounded-md border border-stone-200 bg-[#FAF7F2]">
+        <svg viewBox="0 0 64 40" className="h-8 w-12" fill="none" aria-hidden="true">
+          <rect x="6" y="4" width="52" height="32" stroke={goldColor} strokeWidth="0.9" />
+          <path
+            d="M8 10 L11 16 L8 22 L5 16 Z M8 22 L11 28 L8 34 L5 28 Z M56 10 L59 16 L56 22 L53 16 Z M56 22 L59 28 L56 34 L53 28 Z"
+            fill={goldColor}
+            fillOpacity="0.2"
+            stroke={goldColor}
+            strokeWidth="0.65"
+          />
+          <rect x="11" y="7" width="6" height="6" transform="rotate(45 14 10)" stroke={goldColor} strokeWidth="0.7" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (borderId === 'wildflower-fern') {
+    return (
+      <div className="flex h-10 w-full items-center justify-center rounded-md border border-stone-200 bg-[#FAF7F2]">
+        <svg viewBox="0 0 64 40" className="h-8 w-12" fill="none" aria-hidden="true">
+          <path d="M9 36 C11 22 10 12 16 6" stroke={accentColor} strokeWidth="0.9" strokeLinecap="round" />
+          <path d="M10 26 L15 22 M10 26 L6 22 M11 17 L16 14 M11 17 L7 13" stroke={accentColor} strokeWidth="0.7" strokeLinecap="round" />
+          <path d="M55 36 C53 22 54 12 48 6" stroke={accentColor} strokeWidth="0.9" strokeLinecap="round" />
+          <path d="M54 26 L49 22 M54 26 L58 22 M53 17 L48 14 M53 17 L57 13" stroke={accentColor} strokeWidth="0.7" strokeLinecap="round" />
+          <circle cx="17" cy="9" r="2.2" fill={goldColor} fillOpacity="0.45" />
+          <circle cx="47" cy="9" r="2.2" fill={goldColor} fillOpacity="0.45" />
+        </svg>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-10 w-full items-center justify-center rounded-md border border-stone-200 bg-[#FAF7F2]">
+      <svg viewBox="0 0 64 40" className="h-8 w-12" fill="none" aria-hidden="true">
+        <line x1="7" y1="4" x2="7" y2="36" stroke={goldColor} strokeWidth="1" />
+        <line x1="10" y1="4" x2="10" y2="36" stroke={goldColor} strokeWidth="0.6" strokeOpacity="0.6" />
+        <line x1="57" y1="4" x2="57" y2="36" stroke={goldColor} strokeWidth="1" />
+        <line x1="54" y1="4" x2="54" y2="36" stroke={goldColor} strokeWidth="0.6" strokeOpacity="0.6" />
+        <path d="M10 34 C14 24 10 14 17 7" stroke={accentColor} strokeWidth="0.9" />
+        <path d="M54 34 C50 24 54 14 47 7" stroke={accentColor} strokeWidth="0.9" />
+        <ellipse cx="14" cy="18" rx="3" ry="1.4" transform="rotate(-35 14 18)" fill={accentColor} fillOpacity="0.35" />
+        <ellipse cx="50" cy="18" rx="3" ry="1.4" transform="rotate(35 50 18)" fill={accentColor} fillOpacity="0.35" />
+      </svg>
+    </div>
+  );
+}
 
 function CoverFrameThumbnail({
   frameId,
@@ -176,6 +276,8 @@ export function AdminEditorDrawer({
   slug,
   data,
   theme,
+  musicPlaying = false,
+  onToggleMusic,
   onSlugChange,
   onChange,
   onReset,
@@ -563,6 +665,177 @@ export function AdminEditorDrawer({
                   );
                 })}
               </div>
+            </div>
+
+            {/* Inner Page Border Design (Second Page) */}
+            <div className="border-t border-stone-200 pt-4">
+              <span className={labelClass}>Inner Page Border Design</span>
+              <p className="mt-0.5 text-[11px] text-stone-500">
+                Full-height stationery border framing the opened invitation
+              </p>
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                {INNER_BORDER_PRESETS.map((preset) => {
+                  const selected = (data.innerBorder ?? 'rattan-vine') === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => updateField('innerBorder', preset.id)}
+                      className={`flex flex-col rounded-xl border p-2 text-left transition-all ${
+                        selected
+                          ? 'border-stone-900 bg-white ring-1 ring-stone-900'
+                          : 'border-stone-200 bg-white/80 hover:border-stone-300 hover:bg-white'
+                      }`}
+                    >
+                      <InnerBorderThumbnail
+                        borderId={preset.id}
+                        accentColor={theme.accent}
+                        goldColor={theme.goldFoil}
+                      />
+                      <span className="mt-1.5 text-xs font-semibold text-stone-900">
+                        {preset.name}
+                      </span>
+                      <span className="text-[10px] leading-tight text-stone-500">
+                        {preset.description}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Entrance & Scroll Animation Library */}
+            <div className="border-t border-stone-200 pt-4">
+              <span className={labelClass}>Entrance &amp; Scroll Animation</span>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {ANIMATION_STYLE_PRESETS.map((preset) => {
+                  const selected = (data.animationStyle ?? 'envelope-unfold') === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => updateField('animationStyle', preset.id)}
+                      className={`flex flex-col rounded-xl border px-3 py-2.5 text-left transition-all ${
+                        selected
+                          ? 'border-stone-900 bg-white ring-1 ring-stone-900'
+                          : 'border-stone-200 bg-white/80 hover:border-stone-300 hover:bg-white'
+                      }`}
+                    >
+                      <span className="text-xs font-semibold text-stone-900">{preset.name}</span>
+                      <span className="mt-0.5 text-[10px] leading-tight text-stone-500">
+                        {preset.description}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Ambient Particle Effects */}
+            <div className="border-t border-stone-200 pt-4">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-stone-500" />
+                <span className={labelClass}>Ambient Particle Effect</span>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {AMBIENT_PARTICLE_PRESETS.map((preset) => {
+                  const selected = (data.ambientParticle ?? 'gold-dust') === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => updateField('ambientParticle', preset.id)}
+                      className={`flex flex-col rounded-xl border px-3 py-2.5 text-left transition-all ${
+                        selected
+                          ? 'border-stone-900 bg-white ring-1 ring-stone-900'
+                          : 'border-stone-200 bg-white/80 hover:border-stone-300 hover:bg-white'
+                      }`}
+                    >
+                      <span className="text-xs font-semibold text-stone-900">{preset.name}</span>
+                      <span className="mt-0.5 text-[10px] leading-tight text-stone-500">
+                        {preset.description}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Background Music Selector */}
+            <div className="space-y-3 border-t border-stone-200 pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Music2 className="h-3.5 w-3.5 text-stone-500" />
+                  <span className={labelClass}>Background Music</span>
+                </div>
+                {onToggleMusic ? (
+                  <button
+                    type="button"
+                    onClick={onToggleMusic}
+                    className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                  >
+                    {musicPlaying ? (
+                      <>
+                        <Pause className="h-3 w-3" />
+                        <span>Stop Preview</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3 w-3" />
+                        <span>Test Music</span>
+                      </>
+                    )}
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {MUSIC_TRACK_PRESETS.map((preset) => {
+                  const selected = (data.musicTrack ?? 'piano-romance') === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => updateField('musicTrack', preset.id)}
+                      className={`flex flex-col rounded-xl border px-3 py-2.5 text-left transition-all ${
+                        selected
+                          ? 'border-stone-900 bg-white ring-1 ring-stone-900'
+                          : 'border-stone-200 bg-white/80 hover:border-stone-300 hover:bg-white'
+                      }`}
+                    >
+                      <span className="text-xs font-semibold text-stone-900">{preset.name}</span>
+                      <span className="mt-0.5 text-[10px] leading-tight text-stone-500">
+                        {preset.description}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {data.musicTrack === 'custom-url' ? (
+                <div>
+                  <label htmlFor="ed-custom-music-url" className={labelClass}>
+                    Direct MP3 Audio URL
+                  </label>
+                  <input
+                    id="ed-custom-music-url"
+                    type="url"
+                    value={data.customMusicUrl ?? ''}
+                    onChange={(e) => updateField('customMusicUrl', e.target.value)}
+                    placeholder="https://example.com/wedding-song.mp3"
+                    className={inputClass}
+                  />
+                  {data.customMusicUrl && !isValidHttpUrl(data.customMusicUrl) ? (
+                    <p className="mt-1 text-[11px] text-rose-700">
+                      Please enter a valid https:// or http:// audio URL.
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-[11px] text-stone-500">
+                      Paste a direct .mp3 link; falls back softly to piano if blocked by CORS.
+                    </p>
+                  )}
+                </div>
+              ) : null}
             </div>
 
             {/* Cover Copy Fields */}

@@ -43,6 +43,99 @@
   border-radius: 9999px;
 }
 
+/* Ambient Particle & Botanical Breeze Keyframes */
+@keyframes ambientFloatUp {
+  0% {
+    transform: translate3d(0, 18px, 0) scale(0.85);
+    opacity: 0;
+  }
+  20% {
+    opacity: var(--particle-opacity, 0.45);
+  }
+  80% {
+    opacity: var(--particle-opacity, 0.45);
+  }
+  100% {
+    transform: translate3d(var(--drift-x, 12px), -140px, 0) scale(1.08);
+    opacity: 0;
+  }
+}
+
+@keyframes ambientPetalFall {
+  0% {
+    transform: translate3d(0, -30px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: var(--particle-opacity, 0.42);
+  }
+  50% {
+    transform: translate3d(var(--drift-x, 18px), 50vh, 0) rotate(140deg);
+  }
+  85% {
+    opacity: var(--particle-opacity, 0.38);
+  }
+  100% {
+    transform: translate3d(calc(var(--drift-x, 18px) * -0.5), 102vh, 0) rotate(280deg);
+    opacity: 0;
+  }
+}
+
+@keyframes ambientFirefly {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0.08;
+  }
+  45% {
+    transform: translate3d(var(--drift-x, 10px), -16px, 0) scale(1.15);
+    opacity: var(--particle-opacity, 0.45);
+  }
+}
+
+@keyframes botanicalBreezeSway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+
+.animate-ambient-float {
+  animation: ambientFloatUp var(--dur, 9s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.animate-ambient-petal {
+  animation: ambientPetalFall var(--dur, 13s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.animate-ambient-firefly {
+  animation: ambientFirefly var(--dur, 6.5s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.animate-botanical-sway {
+  animation: botanicalBreezeSway 5.8s ease-in-out infinite;
+  transform-origin: top left;
+}
+
+@keyframes vinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-vinyl-spin {
+  animation: vinylSpin 7s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

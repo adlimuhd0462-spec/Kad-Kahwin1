@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { ThemePalette } from '../data/themes';
+import { getSectionMotionConfig, ThemePalette } from '../data/themes';
 import { WeddingData } from '../types/wedding';
 
 interface CoupleAndParentsProps {
@@ -10,13 +10,20 @@ interface CoupleAndParentsProps {
 const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const;
 
 export function CoupleAndParents({ data, theme }: CoupleAndParentsProps) {
+  const reveal = getSectionMotionConfig(data.animationStyle);
+  const fastMode = data.animationStyle === 'editorial-slide';
+
   return (
-    <section className="px-9 pt-12 pb-10 text-center sm:px-10">
+    <section className="px-10 pt-14 pb-10 text-center sm:px-11">
       {/* Formal Greeting */}
       <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.15, duration: 1.2, ease: EASE_EDITORIAL }}
+        initial={reveal.initial}
+        animate={reveal.visible}
+        transition={{
+          delay: fastMode ? 0.05 : 0.15,
+          duration: fastMode ? 0.45 : 1.15,
+          ease: EASE_EDITORIAL,
+        }}
       >
         <p
           className="font-serif-editorial text-lg italic leading-relaxed text-balance"
@@ -35,9 +42,13 @@ export function CoupleAndParents({ data, theme }: CoupleAndParentsProps) {
 
       {/* Parents Block */}
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.35, duration: 1.2, ease: EASE_EDITORIAL }}
+        initial={reveal.initial}
+        animate={reveal.visible}
+        transition={{
+          delay: fastMode ? 0.12 : 0.32,
+          duration: fastMode ? 0.45 : 1.15,
+          ease: EASE_EDITORIAL,
+        }}
         className="mx-auto mt-8 space-y-5 border-y py-6"
         style={{ borderColor: theme.hairline }}
       >
@@ -82,9 +93,13 @@ export function CoupleAndParents({ data, theme }: CoupleAndParentsProps) {
 
       {/* Bride & Groom Full Names */}
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.55, duration: 1.3, ease: EASE_EDITORIAL }}
+        initial={reveal.initial}
+        animate={reveal.visible}
+        transition={{
+          delay: fastMode ? 0.2 : 0.5,
+          duration: fastMode ? 0.45 : 1.25,
+          ease: EASE_EDITORIAL,
+        }}
         className="mt-9 space-y-3"
       >
         <div>

@@ -135,13 +135,29 @@ export function CoverReveal({
   const outerGold = hasValidCustomImage ? '#E2C585' : coverBg.goldAccent;
   const outerBorder = hasValidCustomImage ? 'rgba(255, 255, 255, 0.35)' : coverBg.borderColor;
 
+  const exitVariant =
+    data.animationStyle === 'royal-doors'
+      ? { opacity: 0 }
+      : data.animationStyle === 'botanical-breeze'
+        ? { opacity: 0, scale: 1.04 }
+        : data.animationStyle === 'editorial-slide'
+          ? { opacity: 0, y: -38 }
+          : { opacity: 0, y: -26, scale: 0.985 };
+
+  const exitDuration =
+    data.animationStyle === 'royal-doors'
+      ? 0.05
+      : data.animationStyle === 'editorial-slide'
+        ? 0.34
+        : 0.55;
+
   return (
     <motion.section
       key="cover-reveal"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, y: -28, scale: 0.985 }}
-      transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+      exit={exitVariant}
+      transition={{ duration: exitDuration, ease: [0.16, 1, 0.3, 1] }}
       className={`relative flex min-h-[100dvh] flex-col justify-between overflow-hidden px-5 py-6 sm:min-h-[840px] ${
         coverBg.hasGrain && !hasValidCustomImage ? 'paper-grain' : ''
       }`}
@@ -408,14 +424,22 @@ export function CoverReveal({
           </motion.div>
         ) : null}
 
-        {/* Handcrafted Wax Seal Accent */}
+        {/* Handcrafted Wax Seal Accent (tappable to unseal & open invitation) */}
         <motion.div
           initial={{ opacity: 0, scale: 0.92 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.25, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className={`${data.coverFrame === 'botanical-arch' ? '-mt-4' : 'mt-5'} mb-3 flex flex-col items-center`}
         >
-          <WaxSealEmblem colorId={data.waxSealColor} size={64} />
+          <button
+            type="button"
+            onClick={() => onOpen(true)}
+            aria-label="Tap wax seal to open invitation"
+            className="rounded-full p-1 transition-transform hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
+            style={{ outlineColor: outerGold }}
+          >
+            <WaxSealEmblem colorId={data.waxSealColor} size={64} />
+          </button>
         </motion.div>
 
         <p

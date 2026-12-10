@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { MapPin, Navigation } from 'lucide-react';
-import { ThemePalette } from '../data/themes';
+import { getSectionMotionConfig, ThemePalette } from '../data/themes';
 import { WeddingData } from '../types/wedding';
 
 interface VenueLocationProps {
@@ -22,13 +22,15 @@ export function VenueLocation({ data, theme }: VenueLocationProps) {
   const validGoogleMaps = isSafeExternalUrl(data.googleMapsUrl);
   const validWaze = isSafeExternalUrl(data.wazeUrl);
 
+  const reveal = getSectionMotionConfig(data.animationStyle);
+
   return (
     <motion.section
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={reveal.initial}
+      whileInView={reveal.visible}
       viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 1.0, ease: [0.16, 1, 0.3, 1] }}
-      className="px-9 py-10 sm:px-10"
+      transition={reveal.transition}
+      className="px-10 py-10 sm:px-11"
       style={{ backgroundColor: theme.canvasBg }}
     >
       <div className="text-center">

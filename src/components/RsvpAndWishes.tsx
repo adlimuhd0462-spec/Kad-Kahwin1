@@ -9,8 +9,8 @@ import {
   RefreshCw,
   Send,
 } from 'lucide-react';
-import { ThemePalette } from '../data/themes';
-import { RsvpWish } from '../types/wedding';
+import { getSectionMotionConfig, ThemePalette } from '../data/themes';
+import { AnimationStyleId, RsvpWish } from '../types/wedding';
 
 interface RsvpAndWishesProps {
   wishes: RsvpWish[];
@@ -19,6 +19,7 @@ interface RsvpAndWishesProps {
   ) => Promise<{ ok: boolean; error?: string; isNetworkError?: boolean }>;
   theme: ThemePalette;
   coupleLabel: string;
+  animationStyle?: AnimationStyleId;
 }
 
 interface ConfirmedReceipt {
@@ -39,6 +40,7 @@ export function RsvpAndWishes({
   onAddWish,
   theme,
   coupleLabel,
+  animationStyle,
 }: RsvpAndWishesProps) {
   const [guestName, setGuestName] = useState('');
   const [status, setStatus] = useState<'attending' | 'declined'>('attending');
@@ -133,13 +135,15 @@ export function RsvpAndWishes({
     void submitCurrentRsvp();
   };
 
+  const reveal = getSectionMotionConfig(animationStyle);
+
   return (
     <motion.section
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={reveal.initial}
+      whileInView={reveal.visible}
       viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 1.0, ease: [0.16, 1, 0.3, 1] }}
-      className="px-9 py-10 sm:px-10"
+      transition={reveal.transition}
+      className="px-10 py-10 sm:px-11"
       style={{ backgroundColor: theme.surfaceBg }}
     >
       <div className="text-center">

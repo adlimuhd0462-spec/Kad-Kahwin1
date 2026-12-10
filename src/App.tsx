@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Volume2, VolumeX } from 'lucide-react';
+import { Disc3, VolumeX } from 'lucide-react';
 import { THEME_PRESETS } from './data/themes';
 import {
   DEFAULT_WEDDING_DATA,
@@ -23,6 +23,8 @@ import { CeremonyCountdown } from './components/CeremonyCountdown';
 import { VenueLocation } from './components/VenueLocation';
 import { RsvpAndWishes } from './components/RsvpAndWishes';
 import { NaturalSideBorders } from './components/NaturalSideBorders';
+import { AmbientParticles } from './components/AmbientParticles';
+import { RoyalDoorsReveal } from './components/RoyalDoorsReveal';
 import { PinPromptModal } from './components/PinPromptModal';
 import { AdminEditorDrawer } from './components/AdminEditorDrawer';
 import { CoupleRsvpDashboard } from './components/CoupleRsvpDashboard';
@@ -147,6 +149,7 @@ export default function App() {
   );
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isOpened, setIsOpened] = useState(false);
+  const [isDoorTransitioning, setIsDoorTransitioning] = useState(false);
   const [musicPlaying, setMusicPlaying] = useState(false);
 
   // Hidden Admin Editor & Couple RSVP Report view states
@@ -186,6 +189,10 @@ export default function App() {
     upsertMetaTag('name', 'twitter:description', dynamicDesc);
     upsertMetaTag('name', 'description', dynamicDesc);
   }, [isLoadingInvite, weddingData]);
+
+  useEffect(() => {
+    ambientMusic.configure(resolvedData.musicTrack, resolvedData.customMusicUrl);
+  }, [resolvedData.musicTrack, resolvedData.customMusicUrl]);
 
   useEffect(() => {
     return () => {
@@ -303,12 +310,17 @@ export default function App() {
       ambientMusic.stop();
       setMusicPlaying(false);
     } else {
+      ambientMusic.configure(resolvedData.musicTrack, resolvedData.customMusicUrl);
       const started = ambientMusic.start();
       setMusicPlaying(started);
     }
   };
 
   const handleOpenInvitation = (withMusic: boolean) => {
+    ambientMusic.configure(resolvedData.musicTrack, resolvedData.customMusicUrl);
+    if (resolvedData.animationStyle === 'royal-doors') {
+      setIsDoorTransitioning(true);
+    }
     setIsOpened(true);
     if (withMusic && !musicPlaying) {
       const started = ambientMusic.start();
@@ -487,14 +499,37 @@ export default function App() {
               ) : (
                 <motion.div
                   key="invitation-body"
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={
+                    weddingData.animationStyle === 'royal-doors'
+                      ? { opacity: 1, y: 0 }
+                      : weddingData.animationStyle === 'botanical-breeze'
+                        ? { opacity: 0, scale: 0.97 }
+                        : weddingData.animationStyle === 'editorial-slide'
+                          ? { opacity: 0, y: 26 }
+                          : { opacity: 0, y: 16 }
+                  }
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{
+                    duration:
+                      weddingData.animationStyle === 'royal-doors'
+                        ? 0.2
+                        : weddingData.animationStyle === 'editorial-slide'
+                          ? 0.45
+                          : 0.85,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
                   className="relative"
                 >
-                  {/* Continuous Natural Botanical Borders along Left & Right Edges */}
-                  <NaturalSideBorders theme={theme} />
+                  {/* Full-Height Continuous Stationery Borders (Top to Bottom) */}
+                  <NaturalSideBorders
+                    theme={theme}
+                    borderId={weddingData.innerBorder}
+                    breezeMotion={weddingData.animationStyle === 'botanical-breeze'}
+                  />
+
+                  {/* Subtle Non-Blocking Ambient Particle Effect */}
+                  <AmbientParticles effect={weddingData.ambientParticle} theme={theme} />
 
                   {/* Invitation Sections */}
                   <div className="relative z-0">
@@ -506,12 +541,13 @@ export default function App() {
                       onAddWish={handleAddWish}
                       theme={theme}
                       coupleLabel={`${weddingData.brideNickname} & ${weddingData.groomNickname}`}
+                      animationStyle={weddingData.animationStyle}
                     />
                   </div>
 
                   {/* Quiet Editorial Footer with Secret Triple-Tap Trigger */}
                   <footer
-                    className="relative z-0 border-t px-9 py-8 text-center sm:px-10"
+                    className="relative z-0 border-t px-10 pt-8 pb-12 text-center sm:px-11"
                     style={{
                       backgroundColor: theme.canvasBg,
                       borderColor: theme.hairline,
@@ -533,23 +569,25 @@ export default function App() {
                     </p>
                   </footer>
 
-                  {/* Discreet Floating Ambient Music Toggle (bottom-right, no top header) */}
-                  <div className="pointer-events-none sticky bottom-4 z-30 -mt-14 flex justify-end px-4 pb-4">
+                  {/* Luxury Floating Vinyl / Music Player Toggle (bottom-right) */}
+                  <div className="pointer-events-none sticky bottom-4 z-30 -mt-16 flex justify-end px-4 pb-4">
                     <button
                       type="button"
                       onClick={handleToggleMusic}
-                      aria-label={musicPlaying ? 'Pause ambient music' : 'Play ambient music'}
+                      aria-label={musicPlaying ? 'Pause background music' : 'Play background music'}
                       aria-pressed={musicPlaying}
-                      className="pointer-events-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="pointer-events-auto relative inline-flex h-[46px] w-[46px] items-center justify-center rounded-full border shadow-md backdrop-blur-md transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
                       style={{
-                        borderColor: theme.hairline,
-                        backgroundColor: 'rgba(255, 255, 255, 0.90)',
+                        borderColor: musicPlaying ? theme.goldFoil : theme.hairline,
+                        backgroundColor: musicPlaying
+                          ? 'rgba(255, 255, 255, 0.94)'
+                          : 'rgba(255, 255, 255, 0.88)',
                         color: musicPlaying ? theme.accent : theme.inkMuted,
                         outlineColor: theme.accent,
                       }}
                     >
                       {musicPlaying ? (
-                        <Volume2 className="h-4 w-4" />
+                        <Disc3 className="h-5 w-5 animate-vinyl-spin" />
                       ) : (
                         <VolumeX className="h-4 w-4" />
                       )}
@@ -558,6 +596,13 @@ export default function App() {
                 </motion.div>
               )}
             </AnimatePresence>
+
+            {isDoorTransitioning ? (
+              <RoyalDoorsReveal
+                data={weddingData}
+                onComplete={() => setIsDoorTransitioning(false)}
+              />
+            ) : null}
           </>
         )}
       </main>
@@ -587,10 +632,15 @@ export default function App() {
             slug={coupleSlug}
             data={weddingData}
             theme={theme}
+            musicPlaying={musicPlaying}
+            onToggleMusic={handleToggleMusic}
             onSlugChange={setCoupleSlug}
             onChange={handleDataChange}
             onReset={handleResetData}
-            onPreviewCover={() => setIsOpened((prev) => !prev)}
+            onPreviewCover={() => {
+              setIsDoorTransitioning(false);
+              setIsOpened((prev) => !prev);
+            }}
             onOpenRsvpReport={handleOpenRsvpReport}
             onClose={() => setIsEditorOpen(false)}
           />

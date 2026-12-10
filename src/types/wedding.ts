@@ -21,6 +21,31 @@ export type WaxSealColorId =
   | 'burgundy'
   | 'pearl-white';
 
+export type InnerBorderId =
+  | 'rattan-vine'
+  | 'double-gold'
+  | 'songket-lattice'
+  | 'wildflower-fern'
+  | 'clean-minimal';
+
+export type AnimationStyleId =
+  | 'envelope-unfold'
+  | 'royal-doors'
+  | 'botanical-breeze'
+  | 'editorial-slide';
+
+export type AmbientParticleId =
+  | 'gold-dust'
+  | 'rose-petals'
+  | 'fireflies-bokeh'
+  | 'none';
+
+export type MusicTrackId =
+  | 'piano-romance'
+  | 'acoustic-guitar'
+  | 'malay-gambus'
+  | 'custom-url';
+
 export interface ScheduleItem {
   id: string;
   title: string;
@@ -54,6 +79,12 @@ export interface WeddingData {
   coverSubtitle: string;
   coverMonogram: string;
   coverVenueTeaser: string;
+  // Inner Stationery, Animation, Ambient Particles & Music
+  innerBorder?: InnerBorderId;
+  animationStyle?: AnimationStyleId;
+  ambientParticle?: AmbientParticleId;
+  musicTrack?: MusicTrackId;
+  customMusicUrl?: string;
   // Optional PIN locks
   adminPin?: string;
   coupleRsvpPin?: string;
@@ -114,6 +145,11 @@ export const DEFAULT_WEDDING_DATA: WeddingData = {
   coverSubtitle: 'Walimatulurus',
   coverMonogram: 'A & H',
   coverVenueTeaser: 'Glasshouse Seputeh · Kuala Lumpur',
+  innerBorder: 'rattan-vine',
+  animationStyle: 'envelope-unfold',
+  ambientParticle: 'gold-dust',
+  musicTrack: 'piano-romance',
+  customMusicUrl: '',
   adminPin: '1234',
   coupleRsvpPin: '',
 };
