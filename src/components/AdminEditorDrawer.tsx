@@ -5,9 +5,11 @@ import {
   ClipboardList,
   Copy,
   Eye,
+  EyeOff,
   ImagePlus,
   Link2,
   Loader2,
+  Lock,
   Music2,
   Pause,
   Play,
@@ -62,7 +64,7 @@ interface AdminEditorDrawerProps {
   onClose: () => void;
 }
 
-type EditorTab = 'cover' | 'couple' | 'parents' | 'schedule' | 'venue';
+type EditorTab = 'cover' | 'couple' | 'parents' | 'schedule' | 'venue' | 'security';
 
 function isValidHttpUrl(raw: string): boolean {
   const trimmed = raw.trim();
@@ -296,6 +298,7 @@ export function AdminEditorDrawer({
   const [shareUrlPreview, setShareUrlPreview] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [showAdminPass, setShowAdminPass] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const updateField = <K extends keyof WeddingData>(field: K, value: WeddingData[K]) => {
@@ -443,6 +446,7 @@ export function AdminEditorDrawer({
     { id: 'parents', label: 'Parents & Date' },
     { id: 'schedule', label: 'Schedule' },
     { id: 'venue', label: 'Venue & Maps' },
+    { id: 'security', label: 'Password & PIN' },
   ];
 
   const inputClass =
@@ -1057,18 +1061,87 @@ export function AdminEditorDrawer({
               </div>
             </div>
 
-            {/* Security & PIN Locks */}
-            <div className="space-y-3.5 border-t border-stone-200 pt-4">
+            {/* Quick pointer to Security tab */}
+            <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-white px-3.5 py-2.5">
+              <div className="flex items-center gap-2">
+                <Lock className="h-3.5 w-3.5 text-stone-500" />
+                <span className="text-xs font-medium text-stone-700">
+                  Editor Password &amp; Couple RSVP PIN
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('security')}
+                className="text-xs font-semibold text-stone-900 underline underline-offset-2"
+              >
+                Change Password
+              </button>
+            </div>
+          </>
+        ) : null}
+
+        {activeTab === 'security' ? (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-stone-200 bg-white p-4 space-y-4">
+              <div className="flex items-start gap-2.5">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-stone-600" />
+                <div>
+                  <h3 className="text-xs font-semibold text-stone-900">
+                    Editor View Password / PIN
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-stone-500">
+                    Change the password required when opening ?edit or triple-tapping the footer.
+                  </p>
+                </div>
+              </div>
+
               <div>
-                <span className={labelClass}>Security &amp; PIN Protection</span>
+                <label htmlFor="ed-admin-pin" className={labelClass}>
+                  Editor Password or PIN
+                </label>
+                <div className="relative mt-1">
+                  <input
+                    id="ed-admin-pin"
+                    type={showAdminPass ? 'text' : 'password'}
+                    maxLength={24}
+                    value={data.adminPin ?? '1234'}
+                    onChange={(e) => updateField('adminPin', e.target.value.slice(0, 24))}
+                    placeholder="Default: 1234"
+                    className="min-h-[42px] w-full rounded-lg border border-stone-200 bg-white pr-10 pl-3 py-2 text-sm text-stone-900 focus:border-stone-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminPass((prev) => !prev)}
+                    aria-label={showAdminPass ? 'Hide editor password' : 'Show editor password'}
+                    className="absolute inset-y-0 right-1 flex min-w-[36px] items-center justify-center text-stone-500 hover:text-stone-800"
+                  >
+                    {showAdminPass ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[11px] text-stone-500">
+                  Supports numbers or text (up to 24 characters). Defaults to 1234 if left blank.
+                  Click &ldquo;Save &amp; Copy Guest Link&rdquo; below to persist to Supabase.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-stone-200 bg-white p-4 space-y-3">
+              <div>
+                <h3 className="text-xs font-semibold text-stone-900">
+                  Couple RSVP Dashboard PIN (Optional)
+                </h3>
                 <p className="mt-0.5 text-[11px] text-stone-500">
-                  Protect the Admin Editor and optionally lock this couple&apos;s RSVP report.
+                  Set a 4-digit PIN so guests cannot open this couple&apos;s live &amp;rsvp=true dashboard.
                 </p>
               </div>
 
               <div>
                 <label htmlFor="ed-couple-rsvp-pin" className={labelClass}>
-                  Couple RSVP PIN (Optional 4 digits)
+                  Couple RSVP PIN (4 digits)
                 </label>
                 <input
                   id="ed-couple-rsvp-pin"
@@ -1086,32 +1159,11 @@ export function AdminEditorDrawer({
                   className={inputClass}
                 />
                 <p className="mt-1 text-[11px] text-stone-500">
-                  If set, opening &amp;rsvp=true requires this 4-digit PIN. Leave blank for no PIN.
-                </p>
-              </div>
-
-              <div>
-                <label htmlFor="ed-admin-pin" className={labelClass}>
-                  Admin Editor PIN (4 digits)
-                </label>
-                <input
-                  id="ed-admin-pin"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={data.adminPin ?? '1234'}
-                  onChange={(e) =>
-                    updateField('adminPin', e.target.value.replace(/\D/g, '').slice(0, 4))
-                  }
-                  placeholder="1234"
-                  className={inputClass}
-                />
-                <p className="mt-1 text-[11px] text-stone-500">
-                  Required for ?edit=true and footer triple-tap (defaults to 1234 if left blank).
+                  Leave blank if the couple prefers direct RSVP dashboard access without a PIN.
                 </p>
               </div>
             </div>
-          </>
+          </div>
         ) : null}
 
         {activeTab === 'parents' ? (

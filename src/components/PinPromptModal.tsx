@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { motion } from 'motion/react';
-import { Lock, ShieldCheck, X } from 'lucide-react';
+import { Eye, EyeOff, Lock, ShieldCheck, X } from 'lucide-react';
 import { THEME_PRESETS, ThemePalette } from '../data/themes';
 
 interface PinPromptModalProps {
@@ -30,15 +30,16 @@ export function PinPromptModal({
   const targetPin = (expectedPin ?? '').trim() || DEFAULT_ADMIN_PIN;
 
   const [pin, setPin] = useState('');
+  const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState('');
 
   const isRsvpMode = mode === 'rsvp';
-  const title = isRsvpMode ? 'Couple RSVP Lock' : 'Admin PIN Lock';
+  const title = isRsvpMode ? 'Couple RSVP Lock' : 'Editor Password Lock';
   const subtitle = isRsvpMode
     ? coupleLabel
       ? `Enter 4-digit PIN for ${coupleLabel}'s RSVPs`
       : 'Enter couple PIN to view live RSVPs'
-    : 'Enter Admin PIN to open the Editor';
+    : 'Enter Editor PIN or password to unlock';
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -46,7 +47,11 @@ export function PinPromptModal({
       setError('');
       onUnlock();
     } else {
-      setError('Incorrect PIN. Please try again.');
+      setError(
+        isRsvpMode
+          ? 'Incorrect PIN. Please try again.'
+          : 'Incorrect password or PIN. Please try again.',
+      );
       setPin('');
     }
   };
@@ -108,24 +113,24 @@ export function PinPromptModal({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div>
+          <div className="relative">
             <label htmlFor="pin-modal-input" className="sr-only">
               Passcode
             </label>
             <input
               id="pin-modal-input"
-              type="password"
-              inputMode="numeric"
-              autoComplete="one-time-code"
+              type={showPin ? 'text' : 'password'}
+              inputMode={isRsvpMode ? 'numeric' : 'text'}
+              autoComplete="current-password"
               autoFocus
-              maxLength={8}
+              maxLength={isRsvpMode ? 8 : 24}
               value={pin}
               onChange={(e) => {
                 setPin(e.target.value);
                 if (error) setError('');
               }}
-              placeholder="Enter 4-digit PIN"
-              className="min-h-[44px] w-full rounded-lg border px-3.5 py-2 text-center text-base tracking-[0.35em] focus:outline-none focus-visible:outline-2"
+              placeholder={isRsvpMode ? 'Enter 4-digit PIN' : 'Enter password or PIN'}
+              className="min-h-[44px] w-full rounded-lg border px-10 py-2 text-center text-base tracking-[0.2em] focus:outline-none focus-visible:outline-2"
               style={{
                 borderColor: fullScreenBackdrop ? '#D6D3D1' : safeTheme.hairline,
                 backgroundColor: fullScreenBackdrop ? '#FAF8F5' : safeTheme.canvasBg,
@@ -133,6 +138,15 @@ export function PinPromptModal({
                 outlineColor: safeTheme.accent,
               }}
             />
+            <button
+              type="button"
+              onClick={() => setShowPin((prev) => !prev)}
+              aria-label={showPin ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-1 flex min-w-[38px] items-center justify-center rounded-md opacity-70 hover:opacity-100"
+              style={{ color: fullScreenBackdrop ? '#78716C' : safeTheme.inkMuted }}
+            >
+              {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
           </div>
 
           {error ? (
